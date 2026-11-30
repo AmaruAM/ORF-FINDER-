@@ -22,17 +22,20 @@ elif (($#)); then
   parent=$1; choice=$2; shift 2; samples=("$@")
 else
   samples=()
-  read -r -p 'Carpeta de una muestra o carpeta con todas las muestras (Enter para ingresar ensamblajes): ' batch
+  read -e -r -p 'Carpeta de una muestra o carpeta con todas las muestras (Enter para ingresar ensamblajes): ' batch
+  if [[ $batch == "~/"* ]]; then batch="$HOME/${batch:2}"; fi
   if [[ -n $batch ]]; then
     batch=$(realpath -- "$batch")
   else
   while true; do
-    read -r -p 'Archivo .fna (Enter al terminar): ' file
+    read -e -r -p 'Archivo .fna (Enter al terminar): ' file
     [[ -n $file ]] || break
+    if [[ $file == "~/"* ]]; then file="$HOME/${file:2}"; fi
     samples+=("$file")
   done
   fi
-  read -r -p 'Carpeta de salida [resultados]: ' parent
+  read -e -r -p 'Carpeta de salida [resultados]: ' parent
+  if [[ $parent == "~/"* ]]; then parent="$HOME/${parent:2}"; fi
   printf '%s\n' 'Starvation-Scout' '1. Buscar coincidencias por sistema' '2. Buscar coincidencias y comparar variantes' '0. Salir'
   read -r -p 'Opción [1]: ' choice
 fi
