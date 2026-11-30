@@ -4,7 +4,7 @@ ORF-s-tractor procesa ensamblajes bacterianos en FASTA de ADN. Para esta prueba,
 
 ## Inicio interactivo y corridas por grupo
 
-Ejecuta `./ORF-s-tractor.sh` desde `ORF_Scout/` o `bash ORF-s-tractor.sh`. El menú solicita un nombre de grupo, acepta archivos `.fna` individuales o carpetas que los contienen, y crea una corrida nueva en `corridas/`. Copia las entradas para conservar la procedencia. Un nombre de grupo puede repetirse porque cada ejecución recibe una carpeta única.
+Ejecuta `./ORF-s-tractor.sh` desde `ORF-s-tractor/` o `bash ORF-s-tractor.sh`. El menú solicita un nombre de grupo, acepta archivos `.fna` individuales o carpetas que los contienen, y crea una corrida nueva en `corridas/`. Copia las entradas para conservar la procedencia. Un nombre de grupo puede repetirse porque cada ejecución recibe una carpeta única.
 
 Al concluir ORF-s-tractor, presiona Enter para terminar la primera etapa. La anotación se inicia solo si respondes `s`. Para ejecutarla más tarde, copia el comando que muestra ORF-s-tractor. Cada mensaje `[n/N]` indica la etapa que está avanzando.
 

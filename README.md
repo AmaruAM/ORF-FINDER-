@@ -3,10 +3,10 @@
 Análisis de ensamblajes bacterianos y búsqueda de proteínas asociadas con limitación nutricional en *Escherichia coli*.
 
 ```bash
-wget -O ORF_Scout.zip https://github.com/AmaruAM/ORF-FINDER-/raw/main/ORF_Scout.zip
-unzip ORF_Scout.zip
-cd ORF_Scout
+wget -O ORF-s-tractor.zip https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor.zip
+unzip ORF-s-tractor.zip
+cd ORF-s-tractor
 ./ORF-s-tractor.sh
 ```
 
-ORF-s-tractor predice ORF, agrupa posibles operones y calcula composición GC. A-Nota-el-hambre compara las proteínas de cada cepa con un catálogo local y guarda los resultados por cepa. Consulta `ORF_Scout/README_ORF.md` y `ORF_Scout/README_Starvation.md` para ver parámetros, interpretación de tablas y referencias.
+ORF-s-tractor predice ORF, agrupa posibles operones y calcula composición GC. A-Nota-el-hambre compara las proteínas de cada cepa con un catálogo local y guarda los resultados por cepa. Consulta `ORF-s-tractor/README_ORF-s-tractor.md` y `ORF-s-tractor/README_A-Nota-el-hambre.md` para ver parámetros, interpretación de tablas y referencias.

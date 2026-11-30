@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Instalación en Linux o Google Cloud Shell. Copia esta línea completa en tu terminal:
+# wget -O Instalar_ORF-s-tractor.txt https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/Instalar_ORF-s-tractor.txt && bash Instalar_ORF-s-tractor.txt
+set -euo pipefail
+dest=${1:-"$HOME/ORF-s-tractor"}
+for tool in wget unzip sha256sum install; do
+  command -v "$tool" >/dev/null || { echo "Falta $tool en este equipo." >&2; exit 1; }
+done
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+url=https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor.zip
+wget -nv -O "$tmp/ORF-s-tractor.zip" "$url"
+(cd "$tmp" && printf '%s  ORF-s-tractor.zip\n' '09324e04854999b5a0c5aa1ca49bdedd5d1ba49aec64c1f613e43c966c52e5ac' | sha256sum -c - && unzip -q ORF-s-tractor.zip)
+mkdir -p -- "$dest"/{scripts/catalogo,guias,corridas}
+for script in ORF-s-tractor.sh A-Nota-el-hambre.sh; do
+  install -m 755 -- "$tmp/ORF-s-tractor/$script" "$dest/scripts/$script"
+done
+install -m 644 -- "$tmp/ORF-s-tractor/catalogo/marcadores.tsv" "$dest/scripts/catalogo/marcadores.tsv"
+install -m 644 -- "$tmp/ORF-s-tractor/catalogo/referencias.tsv" "$dest/scripts/catalogo/referencias.tsv"
+install -m 644 -- "$tmp/ORF-s-tractor/"*.md "$dest/guias/"
+printf '\nInstalación lista en %s\n' "$dest"
+printf 'Para iniciar una corrida: %q\n' "$dest/scripts/ORF-s-tractor.sh"
