@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# ORF-Scout: predicción de ORF bacterianos y composición genómica.
+# ORF-s-tractor: predicción de ORF bacterianos y composición genómica.
 set -euo pipefail
 export LC_ALL=C
 if [[ ${1:-} == --help ]]; then
   cat <<'HELP'
-Uso: bash orf_scout.sh [ensamblaje.fna [carpeta_padre [opción [modo]]]]
-Por muestra: bash orf_scout.sh --muestras carpeta_salida opción modo archivo.fna [...]
+Uso: bash ORF-s-tractor.sh [ensamblaje.fna [carpeta_padre [opción [modo]]]]
+Por muestra: bash ORF-s-tractor.sh --muestras carpeta_salida opción modo archivo.fna [...]
 Opciones: 1 todo, 2 ORF, 3 posibles operones, 4 GC, 0 salir.
 Modo de inicio: 1 habitual (ATG GTG TTG), 2 ampliado (+ CTG ATT ATC ATA).
 Coordenadas inclusivas, desde 1. El FASTA contiene ADN orientado 5′ a 3′.
@@ -67,8 +67,8 @@ if (($# == 0)); then
   bash "$self" --muestras "$run/ORF" "$opt" "$ini" "$run"/genomas/*.fna
   read -r -p '¿Anotar ahora los ORF de este grupo? [s/N]: ' answer || answer=n
   case ${answer:-n} in
-    s|S|si|sí|SI|Sí) bash "$base/starvation_scout.sh" --orf "$run/ORF" "$run/Starvation" 1 ;;
-    *) printf 'ORF-Scout terminó. Para iniciar la anotación después, ejecuta:\n  bash %q --orf %q %q 1\n' "$base/starvation_scout.sh" "$run/ORF" "$run/Starvation" ;;
+    s|S|si|sí|SI|Sí) bash "$base/A-Nota-el-hambre.sh" --orf "$run/ORF" "$run/Starvation" 1 ;;
+    *) printf 'ORF-s-tractor terminó. Para iniciar la anotación después, ejecuta:\n  bash %q --orf %q %q 1\n' "$base/A-Nota-el-hambre.sh" "$run/ORF" "$run/Starvation" ;;
   esac
   printf 'Corrida guardada en %s\n' "$run"
   exit
@@ -107,7 +107,7 @@ if [[ $parent == "~/"* ]]; then parent="$HOME/${parent:2}"; fi
 parent=${parent:-resultados}
 choice=${3:-}
 if [[ -z $choice ]]; then
-  printf '%s\n' 'ORF-Scout' '1. Ejecutar todo' '2. Detectar ORF' '3. Posibles operones' '4. Composición GC' '0. Salir'
+  printf '%s\n' 'ORF-s-tractor' '1. Ejecutar todo' '2. Detectar ORF' '3. Posibles operones' '4. Composición GC' '0. Salir'
   read -r -p 'Opción [1]: ' choice
 fi
 choice=${choice:-1}

@@ -5,8 +5,8 @@ export LC_ALL=C
 base=$(dirname -- "$(realpath -- "$0")")
 catalog="$base/catalogo/marcadores.tsv"
 if [[ ${1:-} == --help ]]; then
-  echo 'Uso: bash starvation_scout.sh [carpeta_salida opción muestra.fna ...]'
-  echo 'Desde ORF: bash starvation_scout.sh --orf carpeta_muestras carpeta_salida opción'
+  echo 'Uso: bash A-Nota-el-hambre.sh [carpeta_salida opción muestra.fna ...]'
+  echo 'Desde ORF-s-tractor: bash A-Nota-el-hambre.sh --orf carpeta_muestras carpeta_salida opción'
   echo '1 coincidencias por sistema, 2 coincidencias y comparación de variantes, 0 salir.'
   exit
 fi
@@ -36,7 +36,7 @@ else
   fi
   read -e -r -p 'Carpeta de salida [resultados]: ' parent
   if [[ $parent == "~/"* ]]; then parent="$HOME/${parent:2}"; fi
-  printf '%s\n' 'Starvation-Scout' '1. Buscar coincidencias por sistema' '2. Buscar coincidencias y comparar variantes' '0. Salir'
+  printf '%s\n' 'A-Nota-el-hambre' '1. Buscar coincidencias por sistema' '2. Buscar coincidencias y comparar variantes' '0. Salir'
   read -r -p 'Opción [1]: ' choice
 fi
 parent=${parent:-resultados}; choice=${choice:-1}
@@ -91,7 +91,7 @@ if (( explicit_orf )); then
   run=$(realpath -- "$parent")
 else
   mkdir -p -- "$parent"
-  run=$(mktemp -d -- "$(realpath -- "$parent")/starvation_scout.XXXXXXXX")
+  run=$(mktemp -d -- "$(realpath -- "$parent")/a_nota_el_hambre.XXXXXXXX")
 fi
 complete=0
 trap 'if (( ! complete )); then rm -rf -- "$run"; fi' EXIT
@@ -112,7 +112,7 @@ for i in "${!samples[@]}"; do
   if [[ -n $batch ]]; then
     files=("${dirs[i]}")
   else
-  bash "$base/orf_scout.sh" "${samples[i]}" "tmp/$sample" 2 1 > "tmp/$sample/ejecucion.log"
+  bash "$base/ORF-s-tractor.sh" "${samples[i]}" "tmp/$sample" 2 1 > "tmp/$sample/ejecucion.log"
   files=(tmp/"$sample"/*/01_orf)
   fi
   awk -F '\t' -v sample="$sample" -v refs="$catalog" -v coords="${files[0]}/orf.tsv" '

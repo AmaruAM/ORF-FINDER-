@@ -10,13 +10,13 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 url=https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF_Scout.zip
 wget -nv -O "$tmp/ORF_Scout.zip" "$url"
-(cd "$tmp" && printf '%s  ORF_Scout.zip\n' '5ed5229b79ade0a2c6a0644515f49172a9b8a40cc160bc6282e033f8a1dfa437' | sha256sum -c - && unzip -q ORF_Scout.zip)
+(cd "$tmp" && printf '%s  ORF_Scout.zip\n' '0b05de9dc7c9ca12cdcc3fb1f164a8b31ab5f700c0a22e87992f5bd4d488557f' | sha256sum -c - && unzip -q ORF_Scout.zip)
 mkdir -p -- "$dest"/{scripts/catalogo,guias,corridas}
-for script in orf_scout.sh starvation_scout.sh; do
+for script in ORF-s-tractor.sh A-Nota-el-hambre.sh; do
   install -m 755 -- "$tmp/ORF_Scout/$script" "$dest/scripts/$script"
 done
 install -m 644 -- "$tmp/ORF_Scout/catalogo/marcadores.tsv" "$dest/scripts/catalogo/marcadores.tsv"
 install -m 644 -- "$tmp/ORF_Scout/catalogo/referencias.tsv" "$dest/scripts/catalogo/referencias.tsv"
 install -m 644 -- "$tmp/ORF_Scout/"*.md "$dest/guias/"
 printf '\nInstalación lista en %s\n' "$dest"
-printf 'Para iniciar una corrida: %q\n' "$dest/scripts/orf_scout.sh"
+printf 'Para iniciar una corrida: %q\n' "$dest/scripts/ORF-s-tractor.sh"

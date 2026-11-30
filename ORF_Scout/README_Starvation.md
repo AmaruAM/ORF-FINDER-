@@ -1,15 +1,15 @@
-# Starvation-Scout
+# A-Nota-el-hambre
 
-Starvation-Scout busca coincidencias entre ORF predichos y 79 proteínas de referencia asociadas con limitación nutricional en *Escherichia coli*. Las referencias provienen de MG1655 y están organizadas en nueve sistemas: captación de carbono, reservas de carbono, respuesta estricta, supervivencia general/fase estacionaria, nitrógeno, fosfato, azufre, hierro y limitación de aminoácidos.
+A-Nota-el-hambre busca coincidencias entre ORF predichos y 79 proteínas de referencia asociadas con limitación nutricional en *Escherichia coli*. Las referencias provienen de MG1655 y están organizadas en nueve sistemas: captación de carbono, reservas de carbono, respuesta estricta, supervivencia general/fase estacionaria, nitrógeno, fosfato, azufre, hierro y limitación de aminoácidos.
 
 El catálogo es un panel compacto de reguladores, componentes de captación y efectores de supervivencia. No representa todos los genes de respuesta ni mide expresión. Una coincidencia sugiere potencial genético y no demuestra que el gen esté activo.
 
 ## Ejecución
 
-Desde ORF-Scout, presiona Enter al terminar para dejar la anotación para después. El comando que aparece inicia el análisis. También puedes ejecutarlo así:
+Desde ORF-s-tractor, presiona Enter al terminar para dejar la anotación para después. El comando que aparece inicia el análisis. También puedes ejecutarlo así:
 
 ```bash
-bash starvation_scout.sh --orf corridas/MI_GRUPO/ORF corridas/MI_GRUPO/Starvation 1
+bash A-Nota-el-hambre.sh --orf corridas/MI_GRUPO/ORF corridas/MI_GRUPO/Starvation 1
 ```
 
 La opción `1` genera la tabla de coincidencias y el resumen. La opción `2` requiere al menos dos muestras y añade la comparación de variantes de ADN. La carpeta de salida debe ser nueva. El programa trabaja localmente sin conexión ni anotadores externos.

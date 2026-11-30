@@ -1,12 +1,12 @@
-# ORF-Scout
+# ORF-s-tractor
 
-ORF-Scout procesa ensamblajes bacterianos en FASTA de ADN. Para esta prueba, usa la tabla de traducción bacteriana 11 y ORF completos de al menos 150 pb. La identificación de ORF es una predicción por codones de inicio y terminación, no una anotación funcional definitiva.
+ORF-s-tractor procesa ensamblajes bacterianos en FASTA de ADN. Para esta prueba, usa la tabla de traducción bacteriana 11 y ORF completos de al menos 150 pb. La identificación de ORF es una predicción por codones de inicio y terminación, no una anotación funcional definitiva.
 
 ## Inicio interactivo y corridas por grupo
 
-Ejecuta `./orf_scout.sh` desde `ORF_Scout/` o `bash orf_scout.sh`. El menú solicita un nombre de grupo, acepta archivos `.fna` individuales o carpetas que los contienen, y crea una corrida nueva en `corridas/`. Copia las entradas para conservar la procedencia. Un nombre de grupo puede repetirse porque cada ejecución recibe una carpeta única.
+Ejecuta `./ORF-s-tractor.sh` desde `ORF_Scout/` o `bash ORF-s-tractor.sh`. El menú solicita un nombre de grupo, acepta archivos `.fna` individuales o carpetas que los contienen, y crea una corrida nueva en `corridas/`. Copia las entradas para conservar la procedencia. Un nombre de grupo puede repetirse porque cada ejecución recibe una carpeta única.
 
-Al concluir ORF-Scout, presiona Enter para terminar la primera etapa. La anotación se inicia solo si respondes `s`. Para ejecutarla más tarde, copia el comando que muestra ORF-Scout. Cada mensaje `[n/N]` indica la etapa que está avanzando.
+Al concluir ORF-s-tractor, presiona Enter para terminar la primera etapa. La anotación se inicia solo si respondes `s`. Para ejecutarla más tarde, copia el comando que muestra ORF-s-tractor. Cada mensaje `[n/N]` indica la etapa que está avanzando.
 
 ```text
 corridas/FECHA_GRUPO_ID/
@@ -41,7 +41,7 @@ En el modo habitual se usan ATG, GTG y TTG. El modo ampliado añade CTG, ATT, AT
 Para reproducir el análisis de una muestra sin preguntas:
 
 ```bash
-bash orf_scout.sh ejemplos/MG1655.fna resultados 1 1
+bash ORF-s-tractor.sh ejemplos/MG1655.fna resultados 1 1
 ```
 
 El tercer argumento ejecuta todo (1), solo ORF (2), posibles operones (3) o GC (4). El cuarto selecciona inicios habituales (1) o ampliados (2). Se requiere Bash 4+, awk y utilidades GNU habituales.
