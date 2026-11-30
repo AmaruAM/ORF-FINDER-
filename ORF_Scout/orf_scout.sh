@@ -28,7 +28,7 @@ if (($# == 0)); then
   declare -A taken=()
   shopt -s nullglob
   while true; do
-    read -r -p 'Ruta de un .fna o de una carpeta con .fna (Enter para terminar): ' path
+    read -e -r -p 'Ruta de un .fna o de una carpeta con .fna (Enter para terminar): ' path
     if [[ -z $path ]]; then
       (( ${#inputs[@]} )) && break
       echo 'Agrega al menos un ensamblaje.'; continue
@@ -97,11 +97,13 @@ if [[ ${1:-} == --muestras || ${1:-} == --lote ]]; then
 fi
 if (($# > 4)); then echo 'Demasiados argumentos. Usa --help.' >&2; exit 2; fi
 input=${1:-}
-if [[ -z $input ]]; then read -r -p 'Ruta del ensamblaje .fna: ' input; fi
+if [[ -z $input ]]; then read -e -r -p 'Ruta del ensamblaje .fna: ' input; fi
+if [[ $input == "~/"* ]]; then input="$HOME/${input:2}"; fi
 [[ -f $input && -r $input ]] || { echo 'Archivo inexistente o ilegible.' >&2; exit 1; }
 input=$(realpath -- "$input")
 parent=${2:-}
-if [[ -z $parent ]]; then read -r -p 'Carpeta de resultados [resultados]: ' parent; fi
+if [[ -z $parent ]]; then read -e -r -p 'Carpeta de resultados [resultados]: ' parent; fi
+if [[ $parent == "~/"* ]]; then parent="$HOME/${parent:2}"; fi
 parent=${parent:-resultados}
 choice=${3:-}
 if [[ -z $choice ]]; then
