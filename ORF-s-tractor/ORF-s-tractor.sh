@@ -68,10 +68,13 @@ if (($# == 0)); then
   printf '[1/3] Entradas copiadas y listas. Muestras: %d.\n' "${#inputs[@]}"
   bash "$self" --muestras "$run/ORF" "$opt" "$ini" "$run"/genomas/*.fna
   read -r -p '¿Anotar ahora los ORF de este grupo? [s/N]: ' answer || answer=n
-  case ${answer:-n} in
-    s|S|si|sí|SI|Sí) bash "$base/A-Nota-el-hambre.sh" --orf "$run/ORF" "$run/Starvation" 1 ;;
-    *) printf 'ORF-s-tractor terminó. Para iniciar la anotación después, ejecuta:\n  bash %q --orf %q %q 1\n' "$base/A-Nota-el-hambre.sh" "$run/ORF" "$run/Starvation" ;;
-  esac
+  if [[ ${answer:-n} == s || ${answer:-n} == S || ${answer:-n} == si || ${answer:-n} == sí || ${answer:-n} == SI || ${answer:-n} == Sí ]]; then
+    bash "$base/A-Nota-el-hambre.sh" --orf "$run/ORF" "$run/Starvation" 1
+  else
+    printf 'ORF-s-tractor terminó. Para iniciar la anotación después, ejecuta:
+  bash %q --orf %q %q 1
+' "$base/A-Nota-el-hambre.sh" "$run/ORF" "$run/Starvation"
+  fi
   printf 'Corrida guardada en %s\n' "$run"
   exit
 fi
@@ -79,8 +82,7 @@ if [[ ${1:-} == --muestras || ${1:-} == --lote ]]; then
   shift
   (($# >= 4)) || { echo 'Uso: --muestras salida opción modo archivo.fna [...]' >&2; exit 2; }
   parent=$1; choice=$2; mode=$3; shift 3
-  jobs=${ORF_JOBS:-$(nproc)}
-  [[ $jobs =~ ^[1-9][0-9]*$ && $choice =~ ^[1-4]$ && $mode =~ ^[12]$ ]] || { echo 'Revisa ORF_JOBS, opción y modo.' >&2; exit 2; }
+  [[ $choice =~ ^[1-4]$ && $mode =~ ^[12]$ ]] || { echo 'Revisa la opción y el modo.' >&2; exit 2; }
   mkdir -p -- "$parent"
   declare -A names=()
   paths=()
@@ -91,8 +93,10 @@ if [[ ${1:-} == --muestras || ${1:-} == --lote ]]; then
     [[ ! ${names[$name]+x} && ! -e "$parent/$name" ]] || { echo "Nombre repetido o salida existente: $name. Usa nombres distintos." >&2; exit 2; }
     paths+=("$abs"); names[$name]=1
   done
-  printf '[2/3] Entradas validadas. Procesando %d genomas en paralelo...\n' "${#paths[@]}"
-  printf '%s\0' "${paths[@]}" | xargs -0 -n 1 -P "$jobs" bash -c 'bash "$1" "$5" "$2" "$3" "$4"' _ "$self" "$parent" "$choice" "$mode"
+  printf '[2/3] Entradas validadas. Procesando %d genomas en serie...\n' "${#paths[@]}"
+  for path in "${paths[@]}"; do
+    bash "$self" "$path" "$parent" "$choice" "$mode"
+  done
   printf '[OK] Etapa de ORF terminada para %d muestras.\n' "${#paths[@]}"
   printf 'Resultados por genoma: %s\n' "$(realpath -- "$parent")"
   exit
@@ -113,7 +117,14 @@ if [[ -z $choice ]]; then
   read -r -p 'Opción [1]: ' choice
 fi
 choice=${choice:-1}
-case $choice in 0) exit;; 1|2|3|4) ;; *) echo 'Opción inválida.' >&2; exit 2;; esac
+if [[ $choice == 0 ]]; then
+  exit
+elif [[ $choice == 1 || $choice == 2 || $choice == 3 || $choice == 4 ]]; then
+  :
+else
+  echo 'Opción inválida.' >&2
+  exit 2
+fi
 mode=${4:-}
 if [[ -z $mode ]]; then read -r -p 'Inicios: 1 habituales, 2 ampliados [1]: ' mode; fi
 mode=${mode:-1}
