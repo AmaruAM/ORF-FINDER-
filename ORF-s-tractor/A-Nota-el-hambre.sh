@@ -10,6 +10,8 @@ if [[ ${1:-} == --help ]]; then
   echo '1 coincidencias por sistema, 2 coincidencias y comparación de variantes, 0 salir.'
   exit
 fi
+# -------------------- FASE 1. MENÚ Y VALIDACIÓN DE MUESTRAS --------------------
+# Recibe ensamblajes o carpetas ORF-s-tractor y comprueba que estén listas.
 batch=""
 roots=(); labels=()
 explicit_orf=0
@@ -93,6 +95,8 @@ else
   mkdir -p -- "$parent"
   run=$(mktemp -d -- "$(realpath -- "$parent")/a_nota_el_hambre.XXXXXXXX")
 fi
+# -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
+# Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
 complete=0
 trap 'if (( ! complete )); then rm -rf -- "$run"; fi' EXIT
 trap 'exit 130' INT
@@ -214,7 +218,9 @@ done
 sorted=$(mktemp)
 { head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t $'\t' -k2,2 -k1,1 -k3,3; } > "$sorted"
 mv -- "$sorted" tmp/coincidencias_todas.tsv
-awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
+# -------------------- FASE 3. RESULTADOS POR CEPA --------------------
+# Resume las proteínas asignadas y separa las coincidencias en carpetas por muestra.
+awk -F '\t' -v total=awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
 BEGIN{OFS="\t"; print "muestra","proteinas_asignadas","proteinas_en_catalogo","asignadas_pct","candidatos_revision"}
 NR>1 {key=$1 SUBSEP $3; if($16=="revisar" || $16=="ambiguo") review[key]=1; else assigned[key]=1; samples[$1]=1}
 END{
@@ -233,7 +239,10 @@ while IFS=$'\t' read -r sample original; do
   awk -F '\t' -v sample="$sample" 'NR==1 || $1==sample' tmp/coincidencias_todas.tsv > "por_cepa/$sample/coincidencias.tsv"
 done < muestras.tsv
 rm -f -- coincidencias.tsv
+# -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
+# Compara el ADN de las proteínas asignadas y genera variantes.tsv.
 if [[ $choice == 2 ]]; then
+  awkif [[ $choice == 2 ]]; then
   awk -F '\t' -v catfile="$catalog" '
   BEGIN{
     OFS="\t"; variants="variantes.tsv"
@@ -256,7 +265,9 @@ if [[ $choice == 2 ]]; then
     }
   }' tmp/alelos.tsv
 fi
-printf '[3/3] Tablas de coincidencias separadas por cepa y ordenadas por sistema.\n'
+# -------------------- FASE 5. CIERRE Y UBICACIÓN DE RESULTADOS --------------------
+# Informa el tiempo de ejecución y la carpeta de salida.
+printf '[3/3] Tablas de coincidenciasprintf '[3/3] Tablas de coincidencias separadas por cepa y ordenadas por sistema.\n'
 rm -rf -- tmp
 printf 'Tiempo total: %s s\n' "$SECONDS"
 printf 'Resultados: %s\n' "$run"
