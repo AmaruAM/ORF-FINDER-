@@ -242,7 +242,7 @@ rm -f -- coincidencias.tsv
 # -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
 # Compara el ADN de las proteínas asignadas y genera variantes.tsv.
 if [[ $choice == 2 ]]; then
-  awkif [[ $choice == 2 ]]; then
+  if [[ $choice == 2 ]]; then\n  awk
   awk -F '\t' -v catfile="$catalog" '
   BEGIN{
     OFS="\t"; variants="variantes.tsv"
