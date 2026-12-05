@@ -215,12 +215,12 @@ for i in "${!samples[@]}"; do
   END{if(id!="")process()}' "${files[0]}/orf.faa" "${files[0]}/orf.fna"
   rm -rf -- "tmp/$sample"
 done
+# -------------------- FASE 3. RESULTADOS POR CEPA --------------------
+# Resume las asignaciones y separa las coincidencias en carpetas por muestra.
 sorted=$(mktemp)
 { head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t $'\t' -k2,2 -k1,1 -k3,3; } > "$sorted"
 mv -- "$sorted" tmp/coincidencias_todas.tsv
-# -------------------- FASE 3. RESULTADOS POR CEPA --------------------
-# Resume las proteínas asignadas y separa las coincidencias en carpetas por muestra.
-awk -F '\t' -v total=awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
+awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
 BEGIN{OFS="\t"; print "muestra","proteinas_asignadas","proteinas_en_catalogo","asignadas_pct","candidatos_revision"}
 NR>1 {key=$1 SUBSEP $3; if($16=="revisar" || $16=="ambiguo") review[key]=1; else assigned[key]=1; samples[$1]=1}
 END{
@@ -240,9 +240,8 @@ while IFS=$'\t' read -r sample original; do
 done < muestras.tsv
 rm -f -- coincidencias.tsv
 # -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
-# Compara el ADN de las proteínas asignadas y genera variantes.tsv.
+# Compara el ADN de las proteínas asignadas entre pares de muestras.
 if [[ $choice == 2 ]]; then
-  if [[ $choice == 2 ]]; then\n  awk
   awk -F '\t' -v catfile="$catalog" '
   BEGIN{
     OFS="\t"; variants="variantes.tsv"
@@ -267,7 +266,7 @@ if [[ $choice == 2 ]]; then
 fi
 # -------------------- FASE 5. CIERRE Y UBICACIÓN DE RESULTADOS --------------------
 # Informa el tiempo de ejecución y la carpeta de salida.
-printf '[3/3] Tablas de coincidenciasprintf '[3/3] Tablas de coincidencias separadas por cepa y ordenadas por sistema.\n'
+printf '[3/3] Tablas de coincidencias separadas por cepa y ordenadas por sistema.\n'
 rm -rf -- tmp
 printf 'Tiempo total: %s s\n' "$SECONDS"
 printf 'Resultados: %s\n' "$run"
