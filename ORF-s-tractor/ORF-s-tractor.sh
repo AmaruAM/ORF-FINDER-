@@ -16,6 +16,8 @@ Una base ambigua interrumpe el ORF. El GC global excluye bases ambiguas.
 HELP
   exit
 fi
+# -------------------- FASE 1. MENÚ Y ORGANIZACIÓN DE MUESTRAS --------------------
+# Recibe los genomas, valida sus rutas y prepara la corrida individual o por lote.
 self=$(realpath -- "$0")
 if (($# == 0)); then
   base=$(dirname -- "$self")
@@ -127,6 +129,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 SECONDS=0
 cd -- "$run"
+# -------------------- FASE 2. IDENTIFICACIÓN Y TRADUCCIÓN DE ORF --------------------
+# Valida el FASTA, busca ORF completos y guarda sus secuencias de ADN y proteína.
 mkdir 01_orf
 printf '[1/4] Validando ensamblaje y preparando búsqueda de ORF: %s\n' "$(basename -- "$input")"
 awk -v mode="$mode" '
@@ -235,6 +239,8 @@ function emit(  i,codon,protein) {
 END{if(header!="") emit()}' 01_orf/orf.fna
 printf '[2/4] ORF candidatos: %s. Se guardaron secuencias de ADN y proteína.\n' "$(awk -F '\t' '$1=="orf_candidatos"{print $2}' resumen.tsv)"
 printf 'opcion\t%s\nmodo_inicios\t%s\nmin_orf_pb\t150\n' "$choice" "$mode" >> resumen.tsv
+# -------------------- FASE 3. AGRUPACIÓN DE POSIBLES OPERONES --------------------
+# Agrupa ORF cercanos del mismo contig y hebra según los criterios definidos.
 if [[ $choice == 1 || $choice == 3 ]]; then
   printf '[3/4] Agrupando ORF vecinos como posibles operones...\n'
   mkdir 02_operones
@@ -269,6 +275,8 @@ if [[ $choice == 1 || $choice == 3 ]]; then
     }
     END{flush();print "posibles_operones",groups+0;print "orf_en_grupos",members+0}' >> resumen.tsv
 fi
+# -------------------- FASE 4. ANÁLISIS DE COMPOSICIÓN GC --------------------
+# Compara el GC de ORF elegibles con el porcentaje GC del ensamblaje.
 if [[ $choice == 1 || $choice == 4 ]]; then
   printf '[4/4] Comparando GC de los ORF con el ensamblaje...\n'
   mkdir 03_gc
@@ -294,6 +302,8 @@ if [[ $choice == 1 || $choice == 4 ]]; then
   }' 01_orf/orf.tsv >> resumen.tsv
   rm gc_ordenado.tmp
 fi
+# -------------------- FASE 5. PRESENTACIÓN DE RESULTADOS --------------------
+# Guarda el resumen y muestra la ruta de los archivos generados.
 printf 'tiempo_segundos\t%s\n' "$SECONDS" >> resumen.tsv
 cat resumen.tsv
 printf '\nResultados: %s\n' "$run"
