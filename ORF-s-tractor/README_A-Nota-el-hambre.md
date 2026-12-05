@@ -14,6 +14,8 @@ bash A-Nota-el-hambre.sh --orf corridas/MI_GRUPO/ORF corridas/MI_GRUPO/Starvatio
 
 La opción `1` genera la tabla de coincidencias y el resumen. La opción `2` requiere al menos dos muestras y añade la comparación de variantes de ADN. La carpeta de salida debe ser nueva. El programa trabaja localmente sin conexión ni anotadores externos.
 
+El análisis lee la proteína de `orf.faa`, sus coordenadas e inicios alternativos de `orf.tsv` y el ADN de `orf.fna` para calcular identidad nucleotídica y comparar alelos. Los tres archivos deben proceder de la misma muestra y corrida.
+
 ## Archivos de salida
 
 ```text
