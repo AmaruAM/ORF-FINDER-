@@ -42,7 +42,14 @@ else
   read -r -p 'Opción [1]: ' choice
 fi
 parent=${parent:-resultados}; choice=${choice:-1}
-case "$choice" in 0) exit;; 1|2) ;; *) echo 'Opción inválida.' >&2; exit 2;; esac
+if [[ $choice == 0 ]]; then
+  exit
+elif [[ $choice == 1 || $choice == 2 ]]; then
+  :
+else
+  echo 'Opción inválida.' >&2
+  exit 2
+fi
 if [[ -n $batch ]]; then
   samples=(); dirs=(); declare -A used=()
   add_sample(){
@@ -273,3 +280,4 @@ printf 'Resultados: %s\n' "$run"
 printf '  por_cepa/CEPA/coincidencias.tsv\n  resumen.tsv\n  muestras.tsv\n'
 [[ $choice != 2 ]] || printf '  variantes.tsv\n'
 complete=1
+
