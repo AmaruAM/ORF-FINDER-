@@ -45,7 +45,7 @@ if [[ -n $batch ]]; then
   samples=(); dirs=(); declare -A used=()
   add_sample(){
     local dir=$1 label=$2 original=$3
-    [[ -n $label && $label != */* && $label != .* && $label != *"|"* && ! ${used[$label]+x} && -f "$dir/orf.fna" && -s "$dir/orf.tsv" ]] || { echo "Muestra repetida o incompleta: $label" >&2; exit 2; }
+    [[ -n $label && $label != */* && $label != .* && $label != *"|"* && ! ${used[$label]+x} && -f "$dir/orf.fna" && -f "$dir/orf.faa" && -s "$dir/orf.tsv" ]] || { echo "Muestra repetida o incompleta: $label" >&2; exit 2; }
     used[$label]=1; labels+=("$label"); samples+=("$original"); dirs+=("$dir")
   }
   (( ${#roots[@]} )) || roots=("$batch")
@@ -70,10 +70,6 @@ if [[ -n $batch ]]; then
   (( ${#samples[@]} )) || { echo 'Sin muestras.' >&2; exit 2; }
 else
 (( ${#samples[@]} >= 1 )) || { echo 'Ingresa al menos un ensamblaje.' >&2; exit 2; }
-if [[ $choice == 2 && ${#samples[@]} -lt 2 ]]; then
-  echo 'Para comparar variantes se requieren al menos dos muestras.' >&2
-  exit 2
-fi
 declare -A seen=() named=()
 for i in "${!samples[@]}"; do
   path=$(realpath -- "${samples[i]}")
@@ -83,6 +79,10 @@ for i in "${!samples[@]}"; do
   labels+=("$label"); named[$label]=1
   samples[i]=$path; seen[$path]=1
 done
+fi
+if [[ $choice == 2 && ${#samples[@]} -lt 2 ]]; then
+  echo 'Para comparar variantes se requieren al menos dos muestras.' >&2
+  exit 2
 fi
 if (( explicit_orf )); then
   [[ ! -e $parent ]] || { echo "La carpeta de resultados ya existe: $parent" >&2; exit 2; }
@@ -104,8 +104,7 @@ printf 'muestra\tsistema\tproteina\taccesion_referencia\torf\tcontig\tinicio\tfi
 touch tmp/alelos.tsv
 printf '[1/3] Entradas validadas. Muestras: %d. Proteínas de referencia: %d.\n' "${#samples[@]}" "$(awk 'END{print NR-1}' "$catalog")"
 for i in "${!samples[@]}"; do
-  sample=$(printf 'M%03d' "$((i+1))")
-  sample=${labels[i]:-$sample}
+  sample=${labels[i]}
   printf '%s\t%s\n' "$sample" "${samples[i]}" >> muestras.tsv
   mkdir "tmp/$sample"
   printf '[2/3] Comparando proteínas con el catálogo para %s (%s)\n' "$sample" "$(basename -- "${samples[i]}")"
@@ -117,9 +116,7 @@ for i in "${!samples[@]}"; do
   fi
   awk -F '\t' -v sample="$sample" -v refs="$catalog" -v coords="${files[0]}/orf.tsv" '
   BEGIN{
-    OFS="\t"; bases="TCAG"; amino="FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
-    for(i=1;i<=4;i++) for(j=1;j<=4;j++) for(k=1;k<=4;k++)
-      code[substr(bases,i,1) substr(bases,j,1) substr(bases,k,1)]=substr(amino,++n,1)
+    OFS="\t"
     getline < refs
     while((getline < refs)>0){systemList[$1]=$2; acc[$1]=$3; protein[$1]=$4; referenceDNA[$1]=$6;index_ref($1)}
     close(refs)
@@ -162,11 +159,9 @@ for i in "${!samples[@]}"; do
     }
   }
   function process(    j,k,p,word,key,g,nq,delta,i,winner,strong,nt,a,b,kind,sets,total,dnaMatches,qnt,rnt,basesCompared,status){
-    peptide=""; nStarts=0; delete visited;delete level;delete points
-    for(p=1;p<length(dna)-2;p+=3){
-      codon=substr(dna,p,3); peptide=peptide code[codon]
-      if(p==1) starts[++nStarts]=1
-    }
+    peptide=proteins[id]
+    if(length(peptide)*3+3!=length(dna)){print "FASTA incompatibles para " id > "/dev/stderr"; exit 2}
+    nStarts=1; starts[1]=1; delete visited; delete level; delete points
     if(allowedStarts[id]!="."){
       total=split(allowedStarts[id],anchors,",")
       for(j=1;j<=total;j++){
@@ -206,15 +201,16 @@ for i in "${!samples[@]}"; do
       print sample,g,nt >> "tmp/alelos.tsv"
     }
   }
+  FILENAME==ARGV[1] {
+    if(/^>/){split(substr($0,2),header," "); proteinId=header[1]}
+    else if(NF) proteins[proteinId]=proteins[proteinId] $0
+    next
+  }
   /^>/{if(id!="")process();split(substr($0,2),header," ");id=header[1];dna="";next}
   {dna=dna $0}
-  END{if(id!="")process()}' "${files[0]}/orf.fna"
+  END{if(id!="")process()}' "${files[0]}/orf.faa" "${files[0]}/orf.fna"
   rm -rf -- "tmp/$sample"
 done
-if [[ $choice == 2 && ${#samples[@]} -lt 2 ]]; then
-  echo 'Para comparar variantes se requieren al menos dos muestras.' >&2
-  exit 2
-fi
 sorted=$(mktemp)
 { head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t $'\t' -k2,2 -k1,1 -k3,3; } > "$sorted"
 mv -- "$sorted" tmp/coincidencias_todas.tsv
