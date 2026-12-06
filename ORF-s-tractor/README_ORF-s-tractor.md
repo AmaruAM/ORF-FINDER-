@@ -1,6 +1,10 @@
 # ORF-s-tractor
 
-ORF-s-tractor lee un ensamblaje bacteriano `.fna` o una carpeta que contenga varios `.fna`. Por cada genoma crea una carpeta `resultados_<genoma>` dentro del destino elegido y ejecuta tres fases: extracción de ORF, agrupación de posibles operones y traducción a proteínas.
+ORF-s-tractor procesa archivos `.fna` para generar candidatos a ORF de proteínas. Esta versión de prueba se enfoca en genomas completos como MG1655 y W3110.
+
+## Entrada
+
+El programa acepta un archivo `.fna` o una carpeta con varios `.fna`. Cada archivo debe contener un solo registro FASTA y solo bases A, C, G y T. No procesa ensamblajes fragmentados con varios contigs ni bases ambiguas.
 
 ## Ejecución
 
@@ -8,31 +12,30 @@ ORF-s-tractor lee un ensamblaje bacteriano `.fna` o una carpeta que contenga var
 bash ORF-s-tractor.sh
 ```
 
-El script pide rutas absolutas para la entrada y la carpeta de resultados; ambas deben comenzar con `/`. No copia ni mueve los archivos `.fna`. Si la entrada es una carpeta, procesa los `.fna` que contiene. Si no se puede crear `resultados_<genoma>` —por ejemplo, porque ya existe—, el script muestra un error y se detiene. Cambia el nombre del archivo `.fna` o elige otra carpeta de salida.
+El programa pregunta la ruta de entrada y la carpeta donde guardará los resultados. Crea una carpeta `resultados_<genoma>` por muestra.
 
-## Salidas por genoma
+## Fases
+
+1. **Validación:** comprueba que cada archivo tenga un solo encabezado FASTA, una secuencia no vacía y bases A/C/G/T.
+2. **Extracción de ORF:** revisa las dos hebras y los tres marcos de lectura. Considera inicios ATG, GTG y TTG; termina cada candidato en el siguiente TAA, TAG o TGA del marco. Conserva ORF de al menos 258 pb.
+3. **Traducción:** traduce el ADN de cada ORF a una secuencia de aminoácidos.
+
+La búsqueda de ORF no confirma por sí sola que una región se exprese o produzca una proteína funcional.
+
+## Salidas por muestra
 
 ```text
 resultados_MG1655/
 ├── 01_orf/
 │   ├── orf.fna
-│   └── orf.tsv
-├── 02_operones/
-│   └── posibles_operones.tsv
-├── 03_proteinas/
+│   ├── orf.tsv
 │   └── orf.faa
 ├── resumen.tsv
 └── origen.txt
 ```
 
 - `orf.fna`: secuencias de ADN de los ORF candidatos.
-- `orf.tsv`: contig, inicio, fin, hebra, identificador, longitud e inicios alternativos.
-- `posibles_operones.tsv`: pares vecinos del mismo contig y hebra, separados por 4–75 pb; incluye grupo, ORF y distancia.
-- `orf.faa`: traducción de los ORF a proteínas.
-- `resumen.tsv`: número de contigs, ORF candidatos y posibles operones.
-
-El agrupamiento ordena las coordenadas con `sort` y compara posiciones consecutivas con AWK. Los ORF superpuestos no se agrupan. Proximidad y orientación solo identifican posibles operones; no confirman un promotor compartido ni transcripción conjunta.
-
-Los ORF se buscan con inicios ATG, GTG y TTG, y finales TAA, TAG y TGA, en los seis marcos. Los contigs se tratan como lineales y una base ambigua interrumpe la búsqueda.
-
-La salida de proteínas queda en `03_proteinas/orf.faa`; A-Nota-el-hambre se actualizará después para leer esa ubicación.
+- `orf.tsv`: contig, coordenadas inclusivas, hebra, identificador y longitud en pb.
+- `orf.faa`: traducción de los ORF a proteínas. A-Nota-el-hambre lee este archivo junto con `orf.fna` y `orf.tsv` desde `01_orf/`.
+- `resumen.tsv`: número de registros procesados y ORF candidatos.
+- `origen.txt`: ruta del ensamblaje analizado.
