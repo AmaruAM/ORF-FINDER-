@@ -1,172 +1,142 @@
 #!/bin/bash
-# ORF-s-tractor: extracción de ORF, posibles operones y proteínas.
+# ORF-s-tractor: validación FASTA, extracción de ORF y traducción a proteínas.
 
-read -e -p 'Ruta absoluta de un archivo .fna o carpeta con archivos .fna: ' input_path
-read -e -p 'Ruta absoluta de la carpeta donde guardar los resultados: ' output
+read -e -p 'Ruta absoluta de un archivo .fna o carpeta con archivos .fna: ' ruta_entrada
+read -e -p 'Ruta absoluta de la carpeta donde guardar los resultados: ' carpeta_salida
 
-if [ -z "$input_path" ] || [ -z "$output" ]; then
+if [ -z "$ruta_entrada" ] || [ -z "$carpeta_salida" ]; then
   echo 'Debes indicar la entrada y la carpeta de salida.'
   exit 1
 fi
-if [ "${input_path:0:1}" != "/" ] || [ "${output:0:1}" != "/" ]; then
+if [ "${ruta_entrada:0:1}" != "/" ] || [ "${carpeta_salida:0:1}" != "/" ]; then
   echo 'Debes escribir ambas rutas completas, comenzando con /.'
   exit 1
 fi
 
-files=()
-if [ -f "$input_path" ]; then
-  if [ "${input_path##*.}" != "fna" ]; then
+archivos_fna=()
+if [ -f "$ruta_entrada" ]; then
+  if [ "${ruta_entrada##*.}" != "fna" ]; then
     echo 'El archivo debe terminar en .fna.'
     exit 1
   fi
-  files=("$input_path")
-elif [ -d "$input_path" ]; then
-  for file in "$input_path"/*.fna; do
-    if [ -f "$file" ]; then files+=("$file"); fi
+  archivos_fna=("$ruta_entrada")
+elif [ -d "$ruta_entrada" ]; then
+  for archivo in "$ruta_entrada"/*.fna; do
+    if [ -f "$archivo" ]; then archivos_fna+=("$archivo"); fi
   done
 else
   echo 'La ruta no es un archivo .fna ni una carpeta.'
   exit 1
 fi
-if [ "${#files[@]}" -eq 0 ]; then
+if [ "${#archivos_fna[@]}" -eq 0 ]; then
   echo 'No se encontraron archivos .fna.'
   exit 1
 fi
-mkdir -p "$output"
+mkdir -p "$carpeta_salida"
 
 
-for input in "${files[@]}"; do
-  name=${input##*/}
-  name=${name%.fna}
-  run="$output/resultados_$name"
-  if ! mkdir "$run"; then
-    echo "No se pudo crear '$run'. Si ya existe, selecciona otro nombre o carpeta de salida."
+for archivo_fna in "${archivos_fna[@]}"; do
+  nombre_muestra=${archivo_fna##*/}
+  nombre_muestra=${nombre_muestra%.fna}
+  carpeta_resultados="$carpeta_salida/resultados_$nombre_muestra"
+  if ! mkdir "$carpeta_resultados"; then
+    echo "No se pudo crear '$carpeta_resultados'. Si ya existe, selecciona otro nombre o carpeta de salida."
     exit 1
   fi
-  cd "$run"
+  cd "$carpeta_resultados"
 
 # ==============================
-# FASE 1. EXTRACCIÓN DE ORF
-# Lee un registro FASTA y guarda secuencias, coordenadas y datos de cada ORF.
+# FASE 1. VALIDACIÓN DEL ARCHIVO
+# Comprueba que el .fna tenga un registro y una secuencia válida.
 # ==============================
 
-mkdir 01_orf
-printf 'Fase 1: extracción de ORF\n'
+printf 'Fase 1: validación del archivo\n'
 
-header_count=$(grep -c '^>' "$input")
-if [ "$header_count" -ne 1 ]; then
+cantidad_encabezados=$(grep -c '^>' "$archivo_fna")
+if [ "$cantidad_encabezados" -ne 1 ]; then
   echo 'Para esta prueba, cada .fna debe tener un solo registro FASTA.'
   exit 1
 fi
 
-header=$(grep '^>' "$input" | head -n 1)
-contig=${header#>}
+encabezado_fasta=$(grep '^>' "$archivo_fna" | head -n 1)
+contig=${encabezado_fasta#>}
 contig=${contig%% *}
-sequence=$(grep -v '^>' "$input" | tr -d '[:space:]' | tr 'a-z' 'A-Z')
-if [ -z "$sequence" ]; then
+secuencia_genoma=$(grep -v '^>' "$archivo_fna" | tr -d '[:space:]' | tr 'a-z' 'A-Z')
+if [ -z "$secuencia_genoma" ]; then
   echo 'La secuencia FASTA está vacía.'
   exit 1
 fi
-if echo "$sequence" | grep -q -E '[^ACGT]'; then
+if echo "$secuencia_genoma" | grep -q -E '[^ACGT]'; then
   echo 'La secuencia debe contener únicamente A, C, G y T para esta prueba.'
   exit 1
 fi
 
-reverse_sequence=$(echo "$sequence" | tr 'ACGT' 'TGCA' | rev)
-sequence_length=${#sequence}
-orf_count=0
+# ==============================
+# FASE 2. EXTRACCIÓN DE ORF
+# Recorre seis marcos, guarda los ORF y sus coordenadas.
+# ==============================
+
+printf 'Fase 2: extracción de ORF\n'
+mkdir 01_orf
+secuencia_inversa=$(echo "$secuencia_genoma" | tr 'ACGT' 'TGCA' | rev)
+longitud_genoma=${#secuencia_genoma}
+cantidad_orf=0
 
 printf 'contig\tinicio\tfin\thebra\tid\tlongitud_pb\n' > 01_orf/orf.tsv
 printf '' > 01_orf/orf.fna
 
 for strand in + -; do
   if [ "$strand" = "+" ]; then
-    oriented_sequence=$sequence
+    secuencia_hebra=$secuencia_genoma
   else
-    oriented_sequence=$reverse_sequence
+    secuencia_hebra=$secuencia_inversa
   fi
 
   for frame in 0 1 2; do
-    framed_sequence=${oriented_sequence:frame}
-    candidates="candidatos_tmp.tsv"
+    secuencia_marco=${secuencia_hebra:frame}
+    archivo_candidatos="candidatos_tmp.tsv"
 
-    echo "$framed_sequence" | fold -w 3 | grep -n -E '^(ATG|GTG|TTG|TAA|TAG|TGA)$' | awk -F ':' -v strand="$strand" -v frame="$frame" -v seq_len="$sequence_length" '
+    echo "$secuencia_marco" | fold -w 3 | grep -n -E '^(ATG|GTG|TTG|TAA|TAG|TGA)$' | awk -F ':' -v strand="$strand" -v frame="$frame" -v longitud_genoma="$longitud_genoma" '
       $2 ~ /^(ATG|GTG|TTG)$/ { starts[++n]=$1 }
       $2 ~ /^(TAA|TAG|TGA)$/ {
         for (i=1; i<=n; i++) {
-          size=($1-starts[i]+1)*3
-          if (size>=258) {
+          longitud_orf=($1-starts[i]+1)*3
+          if (longitud_orf>=258) {
             a=frame+(starts[i]-1)*3+1
             b=frame+$1*3
             if (strand=="-") {
-              left=seq_len-b+1
-              right=seq_len-a+1
+              inicio_genoma=longitud_genoma-b+1
+              fin_genoma=longitud_genoma-a+1
             } else {
-              left=a
-              right=b
+              inicio_genoma=a
+              fin_genoma=b
             }
-            print left,right,strand,size
+            print inicio_genoma,fin_genoma,strand,longitud_orf
           }
         }
         n=0
       }
-    ' > "$candidates"
+    ' > "$archivo_candidatos"
 
-    while read start end direction size; do
-      orf_count=$((orf_count+1))
-      id=$(printf 'ORF_%07d' "$orf_count")
-      if [ "$direction" = "+" ]; then
-        orf_sequence=${sequence:start-1:size}
+    while read inicio_orf fin_orf hebra_orf longitud_orf; do
+      cantidad_orf=$((cantidad_orf+1))
+      id_orf=$(printf 'ORF_%07d' "$cantidad_orf")
+      if [ "$hebra_orf" = "+" ]; then
+        secuencia_orf=${secuencia_genoma:inicio_orf-1:longitud_orf}
       else
-        orf_sequence=${reverse_sequence:start-1:size}
+        secuencia_orf=${secuencia_inversa:inicio_orf-1:longitud_orf}
       fi
-      printf '>%s %s:%s-%s(%s)\n' "$id" "$contig" "$start" "$end" "$direction" >> 01_orf/orf.fna
-      for ((position=0; position<${#orf_sequence}; position+=80)); do
-        printf '%s\n' "${orf_sequence:position:80}" >> 01_orf/orf.fna
+      printf '>%s %s:%s-%s(%s)\n' "$id_orf" "$contig" "$inicio_orf" "$fin_orf" "$hebra_orf" >> 01_orf/orf.fna
+      for ((posicion=0; posicion<${#secuencia_orf}; posicion+=80)); do
+        printf '%s\n' "${secuencia_orf:posicion:80}" >> 01_orf/orf.fna
       done
-      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$contig" "$start" "$end" "$direction" "$id" "$size" >> 01_orf/orf.tsv
-    done < "$candidates"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$contig" "$inicio_orf" "$fin_orf" "$hebra_orf" "$id_orf" "$longitud_orf" >> 01_orf/orf.tsv
+    done < "$archivo_candidatos"
   done
 done
 rm candidatos_tmp.tsv
 
-printf 'contigs\t1\norf_candidatos\t%s\n' "$orf_count" > resumen.tsv
-
-
-# ==============================
-# FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
-# Ordena los ORF y agrupa vecinos del mismo contig y hebra separados por 4–75 pb.
-# ==============================
-
-printf 'Fase 2: agrupación de posibles operones\n'
-mkdir 02_operones
-tail -n +2 01_orf/orf.tsv | sort -k1,1 -k4,4 -k2,2n -k3,3nr | awk -F '\t' '
-BEGIN {
-  OFS="\t"
-  print "grupo","contig","hebra","orf_1","orf_2","distancia_pb"
-}
-NR==1 {
-  anterior_contig=$1; anterior_hebra=$4; anterior_fin=$3; anterior_orf=$5
-}
-NR>1 {
-  if($1!=anterior_contig || $4!=anterior_hebra) {
-    en_grupo=0
-    anterior_contig=$1; anterior_hebra=$4; anterior_fin=$3; anterior_orf=$5
-  } else if($2>anterior_fin) {
-    distancia=$2-anterior_fin-1
-    if(distancia>=4 && distancia<=75) {
-      if(!en_grupo) grupo++
-      print grupo,anterior_contig,anterior_hebra,anterior_orf,$5,distancia
-      en_grupo=1
-    } else {
-      en_grupo=0
-    }
-    anterior_fin=$3; anterior_orf=$5
-  }
-}' > 02_operones/posibles_operones.tsv
-operones=$(awk -F '\t' 'NR>1 && $1!=anterior {n++; anterior=$1} END {print n+0}' 02_operones/posibles_operones.tsv)
-printf 'posibles_operones\t%s\n' "$operones" >> resumen.tsv
-
+printf 'contigs\t1\norf_candidatos\t%s\n' "$cantidad_orf" > resumen.tsv
 
 # ==============================
 # FASE 3. TRADUCCIÓN A PROTEÍNAS
@@ -174,63 +144,62 @@ printf 'posibles_operones\t%s\n' "$operones" >> resumen.tsv
 # ==============================
 
 printf 'Fase 3: traducción a proteínas\n'
-translate_orf() {
-  protein=
-  initial_codon=${sequence:0:3}
-  sequence_length=${#sequence}
-  for ((position=0; position+2<sequence_length; position+=3)); do
-    codon=${sequence:position:3}
-    if [[ $codon == TTT || $codon == TTC ]]; then amino=F
-    elif [[ $codon == TTA || $codon == TTG || $codon == CTT || $codon == CTC || $codon == CTA || $codon == CTG ]]; then amino=L
-    elif [[ $codon == TCT || $codon == TCC || $codon == TCA || $codon == TCG || $codon == AGT || $codon == AGC ]]; then amino=S
-    elif [[ $codon == TAT || $codon == TAC ]]; then amino=Y
+traducir_orf() {
+  secuencia_proteina=
+  codon_inicial=${secuencia_orf:0:3}
+  longitud_secuencia_orf=${#secuencia_orf}
+  for ((posicion=0; posicion+2<longitud_secuencia_orf; posicion+=3)); do
+    codon=${secuencia_orf:posicion:3}
+    if [[ $codon == TTT || $codon == TTC ]]; then aminoacido=F
+    elif [[ $codon == TTA || $codon == TTG || $codon == CTT || $codon == CTC || $codon == CTA || $codon == CTG ]]; then aminoacido=L
+    elif [[ $codon == TCT || $codon == TCC || $codon == TCA || $codon == TCG || $codon == AGT || $codon == AGC ]]; then aminoacido=S
+    elif [[ $codon == TAT || $codon == TAC ]]; then aminoacido=Y
     elif [[ $codon == TAA || $codon == TAG || $codon == TGA ]]; then break
-    elif [[ $codon == TGT || $codon == TGC ]]; then amino=C
-    elif [[ $codon == TGG ]]; then amino=W
-    elif [[ $codon == CCT || $codon == CCC || $codon == CCA || $codon == CCG ]]; then amino=P
-    elif [[ $codon == CAT || $codon == CAC ]]; then amino=H
-    elif [[ $codon == CAA || $codon == CAG ]]; then amino=Q
-    elif [[ $codon == CGT || $codon == CGC || $codon == CGA || $codon == CGG || $codon == AGA || $codon == AGG ]]; then amino=R
-    elif [[ $codon == ATT || $codon == ATC || $codon == ATA ]]; then amino=I
-    elif [[ $codon == ATG ]]; then amino=M
-    elif [[ $codon == ACT || $codon == ACC || $codon == ACA || $codon == ACG ]]; then amino=T
-    elif [[ $codon == AAT || $codon == AAC ]]; then amino=N
-    elif [[ $codon == AAA || $codon == AAG ]]; then amino=K
-    elif [[ $codon == GTT || $codon == GTC || $codon == GTA || $codon == GTG ]]; then amino=V
-    elif [[ $codon == GCT || $codon == GCC || $codon == GCA || $codon == GCG ]]; then amino=A
-    elif [[ $codon == GAT || $codon == GAC ]]; then amino=D
-    elif [[ $codon == GAA || $codon == GAG ]]; then amino=E
-    elif [[ $codon == GGT || $codon == GGC || $codon == GGA || $codon == GGG ]]; then amino=G
+    elif [[ $codon == TGT || $codon == TGC ]]; then aminoacido=C
+    elif [[ $codon == TGG ]]; then aminoacido=W
+    elif [[ $codon == CCT || $codon == CCC || $codon == CCA || $codon == CCG ]]; then aminoacido=P
+    elif [[ $codon == CAT || $codon == CAC ]]; then aminoacido=H
+    elif [[ $codon == CAA || $codon == CAG ]]; then aminoacido=Q
+    elif [[ $codon == CGT || $codon == CGC || $codon == CGA || $codon == CGG || $codon == AGA || $codon == AGG ]]; then aminoacido=R
+    elif [[ $codon == ATT || $codon == ATC || $codon == ATA ]]; then aminoacido=I
+    elif [[ $codon == ATG ]]; then aminoacido=M
+    elif [[ $codon == ACT || $codon == ACC || $codon == ACA || $codon == ACG ]]; then aminoacido=T
+    elif [[ $codon == AAT || $codon == AAC ]]; then aminoacido=N
+    elif [[ $codon == AAA || $codon == AAG ]]; then aminoacido=K
+    elif [[ $codon == GTT || $codon == GTC || $codon == GTA || $codon == GTG ]]; then aminoacido=V
+    elif [[ $codon == GCT || $codon == GCC || $codon == GCA || $codon == GCG ]]; then aminoacido=A
+    elif [[ $codon == GAT || $codon == GAC ]]; then aminoacido=D
+    elif [[ $codon == GAA || $codon == GAG ]]; then aminoacido=E
+    elif [[ $codon == GGT || $codon == GGC || $codon == GGA || $codon == GGG ]]; then aminoacido=G
     else break
     fi
-    protein=$protein$amino
+    secuencia_proteina=$secuencia_proteina$aminoacido
   done
-  if [[ $initial_codon == ATG || $initial_codon == GTG || $initial_codon == TTG ]]; then
-    protein="M${protein:1}"
+  if [[ $codon_inicial == ATG || $codon_inicial == GTG || $codon_inicial == TTG ]]; then
+    secuencia_proteina="M${secuencia_proteina:1}"
   fi
-  if [[ -n $protein ]]; then
-    printf '>%s\n' "$header" >> 03_proteinas/orf.faa
-    for ((position=0; position<${#protein}; position+=60)); do
-      printf '%s\n' "${protein:position:60}" >> 03_proteinas/orf.faa
+  if [[ -n $secuencia_proteina ]]; then
+    printf '>%s\n' "$encabezado_orf" >> 01_orf/orf.faa
+    for ((posicion=0; posicion<${#secuencia_proteina}; posicion+=60)); do
+      printf '%s\n' "${secuencia_proteina:posicion:60}" >> 01_orf/orf.faa
     done
   fi
 }
-mkdir 03_proteinas
-printf '' > 03_proteinas/orf.faa
-header=
-sequence=
+printf '' > 01_orf/orf.faa
+encabezado_orf=
+secuencia_orf=
 while read line; do
   if [[ ${line:0:1} == '>' ]]; then
-    if [[ -n $header ]]; then translate_orf; fi
-    header=${line:1}
-    sequence=
+    if [[ -n $encabezado_orf ]]; then traducir_orf; fi
+    encabezado_orf=${line:1}
+    secuencia_orf=
   else
-    sequence=$sequence$line
+    secuencia_orf=$secuencia_orf$line
   fi
 done < 01_orf/orf.fna
-if [[ -n $header ]]; then translate_orf; fi
+if [[ -n $encabezado_orf ]]; then traducir_orf; fi
 
-printf '%s\n' "$input" > origen.txt
-  cd "$output"
+printf '%s\n' "$archivo_fna" > origen.txt
+  cd "$carpeta_salida"
 done
 
