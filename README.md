@@ -6,7 +6,7 @@ Análisis de ensamblajes bacterianos y búsqueda de proteínas asociadas con lim
 wget -O ORF-s-tractor.zip https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor.zip
 unzip ORF-s-tractor.zip
 cd ORF-s-tractor
-./ORF-s-tractor.sh
+bash ORF-s-tractor.sh
 ```
 
-ORF-s-tractor extrae ORF, agrupa ORF vecinos como posibles operones y traduce sus secuencias a proteínas. A-Nota-el-hambre compara esas proteínas con su catálogo local. Consulta los README dentro de `ORF-s-tractor/` para parámetros, salidas y referencias.
+ORF-s-tractor lee uno o varios ensamblajes `.fna` sin moverlos y crea una carpeta `resultados_<genoma>` por muestra. Dentro guarda los ORF, los posibles operones y las proteínas traducidas. A-Nota-el-hambre compara proteínas con un catálogo local.
