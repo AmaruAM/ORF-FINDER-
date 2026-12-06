@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Coincidencias de proteínas de respuesta a limitación nutricional en E. coli.
-base=$(dirname -- "$(realpath -- "$0")")
-catalog="$base/catalogo/marcadores.tsv"
+
 
 # -------------------- FASE 1. ENTRADA Y VALIDACIÓN DE MUESTRAS --------------------
 # Ubica la corrida previa y guarda las rutas de sus muestras.
@@ -10,6 +9,12 @@ printf 'Fase 1: localizar la corrida de ORF-s-tractor\n'
 read -e -p 'Ruta absoluta de la carpeta output de la corrida: ' ruta_corrida
 if [ -z "$ruta_corrida" ] || [ "${ruta_corrida:0:1}" != "/" ] || [ ! -d "$ruta_corrida" ]; then
   echo 'La ruta no existe o no es una carpeta absoluta.'
+  exit 1
+fi
+
+read -e -p 'Ruta absoluta del archivo marcadores.tsv: ' catalog
+if [ -z "$catalog" ] || [ "${catalog:0:1}" != "/" ] || [ ! -f "$catalog" ]; then
+  echo 'No se encontró marcadores.tsv en esa ruta.'
   exit 1
 fi
 
@@ -46,10 +51,6 @@ run="$carpeta_salida"
 # -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
 # Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
 printf 'Fase 2: búsqueda de proteínas de starvation\n'
-if [ ! -s "$catalog" ]; then
-  echo 'No se encontró el catálogo de proteínas.'
-  exit 1
-fi
 cd "$run"
 mkdir tmp
 printf 'id\tarchivo\n' > muestras.tsv
