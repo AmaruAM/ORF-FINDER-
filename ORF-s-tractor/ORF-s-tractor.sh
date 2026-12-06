@@ -48,85 +48,91 @@ for input in "${files[@]}"; do
 
 # ==============================
 # FASE 1. EXTRACCIÓN DE ORF
-# Lee el FASTA y guarda secuencias, coordenadas y datos de cada ORF.
+# Lee un registro FASTA y guarda secuencias, coordenadas y datos de cada ORF.
 # ==============================
 
 mkdir 01_orf
 printf '[1/3] Buscando ORF en %s...\n' "$(basename -- "$input")"
-awk '
-function fail(msg) {bad=1; print msg > "/dev/stderr"; exit 1}
-function revcomp(s,    i,t) {
-  for(i=length(s);i>0;i--) t=t comp[substr(s,i,1)]
-  return t
-}
-function scan(strand,frame,    p,step,c,first,nalt,alts,j,a,b,nt,len,anchor,id) {
-  step=(strand=="+" ? 3 : -3)
-  for(p=(step>0 ? 1+frame : length(seq)-2-frame); p>=1 && p+2<=length(seq); p+=step) {
-    c=substr(seq,p,3)
-    if(c ~ /[^ACGT]/) {first=0; nalt=0; continue}
-    if(step<0) c=reversecodon[c]
-    if(c in start) {
-      if(!first) first=p
-      else positions[++nalt]=p
-    }
-    if(c!="TAA" && c!="TAG" && c!="TGA") continue
-    if(first && (p-first)*(step>0?1:-1)+3>=150) {
-      a=(step>0?first:p); b=(step>0?p:first)+2
-      nt=substr(seq,a,b-a+1)
-      if(step<0) nt=revcomp(nt)
-      len=length(nt); alts=""
-      for(j=1;j<=nalt;j++) {
-        if((p-positions[j])*(step>0?1:-1)+3<150) break
-        anchor=positions[j]+(step<0?2:0)
-        alts=alts (alts?",":"") anchor
+
+header_count=$(grep -c '^>' "$input")
+if [ "$header_count" -ne 1 ]; then
+  echo 'Para esta prueba, cada .fna debe tener un solo registro FASTA.' >&2
+  exit 1
+fi
+
+header=$(grep '^>' "$input" | head -n 1)
+contig=${header#>}
+contig=${contig%% *}
+sequence=$(grep -v '^>' "$input" | tr -d '[:space:]' | tr 'a-z' 'A-Z')
+if [ -z "$sequence" ]; then
+  echo 'La secuencia FASTA está vacía.' >&2
+  exit 1
+fi
+if echo "$sequence" | grep -q -E '[^ACGT]'; then
+  echo 'La secuencia debe contener únicamente A, C, G y T para esta prueba.' >&2
+  exit 1
+fi
+
+reverse_sequence=$(echo "$sequence" | tr 'ACGT' 'TGCA' | rev)
+sequence_length=${#sequence}
+orf_count=0
+
+printf 'contig\tinicio\tfin\thebra\tid\tlongitud_pb\n' > 01_orf/orf.tsv
+printf '' > 01_orf/orf.fna
+
+for strand in + -; do
+  if [ "$strand" = "+" ]; then
+    oriented_sequence=$sequence
+  else
+    oriented_sequence=$reverse_sequence
+  fi
+
+  for frame in 0 1 2; do
+    framed_sequence=${oriented_sequence:frame}
+    candidates="candidatos_tmp.tsv"
+
+    echo "$framed_sequence" | fold -w 3 | grep -n -E '^(ATG|GTG|TTG|TAA|TAG|TGA)$' | awk -F ':' -v strand="$strand" -v frame="$frame" -v seq_len="$sequence_length" '
+      $2 ~ /^(ATG|GTG|TTG)$/ { starts[++n]=$1 }
+      $2 ~ /^(TAA|TAG|TGA)$/ {
+        for (i=1; i<=n; i++) {
+          size=($1-starts[i]+1)*3
+          if (size>=258) {
+            a=frame+(starts[i]-1)*3+1
+            b=frame+$1*3
+            if (strand=="-") {
+              left=seq_len-b+1
+              right=seq_len-a+1
+            } else {
+              left=a
+              right=b
+            }
+            print left,right,strand,size
+          }
+        }
+        n=0
       }
-      id=sprintf("ORF_%07d",++count)
-      print ">" id " " contig ":" a "-" b "(" strand ")" > fasta
-      for(j=1;j<=len;j+=80) print substr(nt,j,80) > fasta
-      print contig,a,b,strand,id,len,(alts?alts:".") > rows
-    }
-    first=0; nalt=0
-  }
-}
-function finish(    f,copy,i) {
-  if(contig=="") return
-  seq=""
-  for(i=1;i<=chunks;i++) {seq=seq chunk[i]; delete chunk[i]}
-  seq=seq buffer; buffer=""; chunks=0
-  if(!length(seq)) fail("Contig vacío: " contig)
-  for(f=0;f<3;f++) {scan("+",f); scan("-",f)}
-}
-BEGIN {
-  OFS="\t"; rows="01_orf/orf.tsv"; fasta="01_orf/orf.fna"
-  printf "" > fasta
-  print "contig","inicio","fin","hebra","id","longitud_pb","inicios_alt_5p" > rows
-  comp["A"]="T";comp["C"]="G";comp["G"]="C";comp["T"]="A"
-  for(i in comp) for(j in comp) for(k in comp) reversecodon[i j k]=comp[k] comp[j] comp[i]
-  split("ATG GTG TTG",list," ")
-  for(i in list) start[list[i]]=1
-}
-{ sub(/\r$/,"") }
-/^>/ {
-  finish(); header=substr($0,2); sub(/^[[:space:]]+/,"",header)
-  split(header,fields,/[[:space:]]+/); contig=fields[1]
-  if(!length(contig) || seen[contig]++) fail("Identificador FASTA vacío o repetido: " contig)
-  ncontigs++; seq=""; next
-}
-{
-  gsub(/[[:space:]]/,""); if(!length($0)) next
-  if(!length(contig)) fail("Secuencia sin encabezado FASTA.")
-  line=toupper($0)
-  if(line ~ /[^ACGTRYSWKMBDHVN]/) fail("Símbolo de ADN inválido en " contig)
-  buffer=buffer line
-  if(length(buffer)>=32768) {chunk[++chunks]=buffer; buffer=""}
-}
-END {
-  if(bad) exit 1
-  finish()
-  print "contigs",ncontigs
-  print "orf_candidatos",count+0
-}' "$input" > resumen.tsv
-printf 'ORF candidatos: %s. ADN guardado.\n' "$(grep '^orf_candidatos' resumen.tsv | cut -f2)"
+    ' > "$candidates"
+
+    while read start end direction size; do
+      orf_count=$((orf_count+1))
+      id=$(printf 'ORF_%07d' "$orf_count")
+      if [ "$direction" = "+" ]; then
+        orf_sequence=${sequence:start-1:size}
+      else
+        orf_sequence=${reverse_sequence:start-1:size}
+      fi
+      printf '>%s %s:%s-%s(%s)\n' "$id" "$contig" "$start" "$end" "$direction" >> 01_orf/orf.fna
+      for ((position=0; position<${#orf_sequence}; position+=80)); do
+        printf '%s\n' "${orf_sequence:position:80}" >> 01_orf/orf.fna
+      done
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$contig" "$start" "$end" "$direction" "$id" "$size" >> 01_orf/orf.tsv
+    done < "$candidates"
+  done
+done
+rm candidatos_tmp.tsv
+
+printf 'contigs\t1\norf_candidatos\t%s\n' "$orf_count" > resumen.tsv
+printf 'ORF candidatos: %s. ADN guardado.\n' "$orf_count"
 
 # ==============================
 # FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
