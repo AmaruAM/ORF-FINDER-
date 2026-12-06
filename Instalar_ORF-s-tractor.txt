@@ -10,7 +10,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 url=https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor.zip
 wget -nv -O "$tmp/ORF-s-tractor.zip" "$url"
-(cd "$tmp" && printf '%s  ORF-s-tractor.zip\n' 'fbedc96509a0bd0c380fb71eb88382ba322d75bc38a9e6fc3fd018243beb9fbe' | sha256sum -c - && unzip -q ORF-s-tractor.zip)
+(cd "$tmp" && printf '%s  ORF-s-tractor.zip\n' '88fe90995294237e54f877dbae7f01d78d4c0fbbcf887fe061f703311c7e9de1' | sha256sum -c - && unzip -q ORF-s-tractor.zip)
 mkdir -p -- "$dest"/{scripts/catalogo,guias,corridas}
 for script in ORF-s-tractor.sh A-Nota-el-hambre.sh; do
   install -m 755 -- "$tmp/ORF-s-tractor/$script" "$dest/scripts/$script"
