@@ -1,50 +1,59 @@
 # ORF-s-tractor
 
-ORF-s-tractor procesa ensamblajes bacterianos en FASTA de ADN. Para esta prueba, usa la tabla de traducción bacteriana 11 y ORF completos de al menos 150 pb. La identificación de ORF es una predicción por codones de inicio y terminación, no una anotación funcional definitiva.
+ORF-s-tractor analiza ensamblajes bacterianos en FASTA de ADN. Predice ORF completos de al menos 150 pb y calcula su composición GC. La predicción por codones no equivale a una anotación funcional definitiva.
 
-## Inicio interactivo y corridas por grupo
+## Ejecución
 
-Ejecuta `./ORF-s-tractor.sh` desde `ORF-s-tractor/` o `bash ORF-s-tractor.sh`. El menú solicita un nombre de grupo, acepta archivos `.fna` individuales o carpetas que los contienen, y crea una corrida nueva en `corridas/`. Copia las entradas para conservar la procedencia. Un nombre de grupo puede repetirse porque cada ejecución recibe una carpeta única.
-
-Al concluir ORF-s-tractor, presiona Enter para terminar la primera etapa. La anotación se inicia solo si respondes `s`. Para ejecutarla más tarde, copia el comando que muestra ORF-s-tractor. Cada mensaje `[n/N]` indica la etapa que está avanzando.
-
-```text
-corridas/FECHA_GRUPO_ID/
-├── genomas/                 copias de los ensamblajes de entrada
-├── muestras.tsv             nombre de muestra y ruta original
-├── ORF/
-│   ├── MG1655/
-│   │   ├── 01_orf/
-│   │   │   ├── orf.fna      secuencias de ADN de ORF candidatos
-│   │   │   ├── orf.faa      traducción de los ORF a proteínas
-│   │   │   └── orf.tsv      coordenadas, hebra, longitud e inicio
-│   │   ├── 02_operones/      grupos de ORF vecinos, si se calcularon
-│   │   ├── 03_gc/            composición GC, si se calculó
-│   │   └── resumen.tsv       parámetros y conteos de la muestra
-│   └── otra_cepa/            misma estructura para cada genoma
-└── Starvation/               aparece al ejecutar el segundo análisis
-```
-
-## Archivos de ORF
-
-- `orf.fna` contiene ADN orientado de cada ORF candidato, incluido el codón STOP.
-- `orf.faa` contiene la traducción proteica, sin el STOP terminal. Un inicio bacteriano alternativo se traduce como metionina inicial.
-- `orf.tsv` contiene una fila por ORF. `contig`, `inicio`, `fin` y `hebra` ubican la secuencia en el ensamblaje. `longitud_pb`, `inicios_alt_5p` y `gc_pct` describen el candidato.
-- `02_operones/grupos.tsv` recoge grupos de ORF consecutivos, en la misma hebra y separados entre −4 y 75 pb. Son candidatos basados en vecindad, no operones confirmados por promotor o expresión.
-- `03_gc/gc.tsv` registra el GC de cada ORF, la diferencia frente al ensamblaje en puntos porcentuales y el estado estadístico. Un GC atípico no demuestra transferencia horizontal.
-- `resumen.tsv` presenta contigs, GC del ensamblaje, conteo de ORF, grupos de vecindad, datos GC, parámetros y tiempo.
-
-## Parámetros del detector
-
-En el modo habitual se usan ATG, GTG y TTG. El modo ampliado añade CTG, ATT, ATC y ATA. Se buscan STOP TAA, TAG y TGA en los seis marcos. Los contigs se tratan como lineales y las bases ambiguas interrumpen la búsqueda. El detector guarda el inicio válido más lejano al STOP de cada marco y registra otros inicios elegibles. Los ORF solapados pueden aparecer como candidatos independientes.
-
-Para reproducir el análisis de una muestra sin preguntas:
+Inicia el script y proporciona la ruta de un archivo `.fna` o de una carpeta que contenga archivos `.fna`. Después indica dónde guardar los resultados. Si indicas una carpeta, procesa los `.fna` que contiene (sin buscar dentro de subcarpetas).
 
 ```bash
-bash ORF-s-tractor.sh ejemplos/MG1655.fna resultados 1 1
+bash ORF-s-tractor.sh
 ```
 
-El tercer argumento ejecuta todo (1), solo ORF (2), posibles operones (3) o GC (4). El cuarto selecciona inicios habituales (1) o ampliados (2). Se requiere Bash 4+, awk y utilidades GNU habituales.
+También se puede indicar ambas rutas directamente:
+
+```bash
+bash ORF-s-tractor.sh /ruta/ensamblaje.fna /ruta/resultados
+bash ORF-s-tractor.sh /ruta/carpeta_con_fna /ruta/resultados
+```
+
+El script crea una carpeta por muestra dentro del destino. Si una carpeta con ese nombre ya existe, agrega un sufijo numérico como `_2`. No copia el ensamblaje de entrada. Para ejecutar A-Nota-el-hambre, usa después la carpeta de resultados como entrada.
+
+```text
+resultados/
+├── MG1655/
+│   ├── 01_orf/
+│   │   ├── orf.fna       ADN de los ORF candidatos
+│   │   ├── orf.faa       traducción de los ORF a proteínas
+│   │   └── orf.tsv       coordenadas, hebra, longitud, inicio y GC
+│   ├── 02_operones/
+│   │   └── grupos.tsv    grupos de ORF cercanos
+│   ├── 03_gc/
+│   │   └── gc.tsv        GC por ORF y diferencia frente al genoma
+│   ├── resumen.tsv
+│   └── origen.txt        ruta del ensamblaje procesado
+└── otra_cepa/
+    └── misma estructura por muestra
+```
+
+## Archivos y criterios
+
+- `orf.fna` contiene la secuencia de ADN de cada candidato, incluido el codón STOP. `orf.faa` contiene su traducción sin el STOP terminal.
+- `orf.tsv` contiene una fila por ORF: contig, coordenadas inclusivas, hebra, identificador, longitud, inicios alternativos y GC.
+- Se buscan los inicios ATG, GTG y TTG y los STOP TAA, TAG y TGA en los seis marcos. Se conservan ORF completos desde 150 pb. Los contigs se tratan como lineales y una base ambigua interrumpe la búsqueda.
+- `02_operones/grupos.tsv` agrupa ORF no solapados del mismo contig y hebra, cuando la separación entre el final de uno y el inicio del siguiente es de 0 a 75 pb. La proximidad propone grupos candidatos; no confirma un promotor ni una transcripción conjunta.
+- `03_gc/gc.tsv` presenta el GC de cada ORF y `delta_pp`, la diferencia en puntos porcentuales entre ese valor y el GC global del ensamblaje. Una diferencia es descriptiva y por sí sola no demuestra adquisición genética.
+- `resumen.tsv` informa contigs, número de ORF, GC del ensamblaje, grupos posibles, ORF agrupados, ORF de al menos 300 pb usados como referencia descriptiva y tiempo.
+
+Se requiere Bash 4+, AWK y utilidades habituales de GNU (`sort`, `tail`, `grep`, `cut`). AWK realiza la búsqueda por codones y la traducción; Bash y `sort` agrupan los ORF vecinos.
+
+## Análisis posterior con A-Nota-el-hambre
+
+Para analizar todas las muestras generadas en una carpeta de resultados, ejecuta A-Nota-el-hambre por separado:
+
+```bash
+bash A-Nota-el-hambre.sh --orf /ruta/resultados_orf /ruta/resultados_starvation 1
+```
 
 ## Referencias
 
