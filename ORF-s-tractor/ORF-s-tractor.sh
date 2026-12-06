@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # ORF-s-tractor: predicción de ORF bacterianos y composición genómica.
-export LC_ALL=C
 self=$(realpath -- "$0")
 
 if [[ ${1:-} == --sample ]]; then
