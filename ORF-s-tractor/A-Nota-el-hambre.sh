@@ -4,25 +4,12 @@ base=$(dirname -- "$(realpath -- "$0")")
 catalog="$base/catalogo/marcadores.tsv"
 
 # -------------------- FASE 1. ENTRADA Y VALIDACIÓN DE MUESTRAS --------------------
-# Localiza la salida de ORF-s-tractor y guarda las rutas para las fases siguientes.
+# Ubica la corrida previa y guarda las rutas de sus muestras.
 
 printf 'Fase 1: localizar la corrida de ORF-s-tractor\n'
 read -e -p 'Ruta absoluta de la carpeta output de la corrida: ' ruta_corrida
-
-if [ -z "$ruta_corrida" ]; then
-  echo 'Debes indicar la ruta de la corrida.'
-  exit 1
-fi
-if [ "${ruta_corrida:0:1}" != "/" ]; then
-  echo 'Escribe una ruta absoluta, comenzando con /.'
-  exit 1
-fi
-if [ ! -d "$ruta_corrida" ]; then
-  echo "No se encontró la carpeta: $ruta_corrida"
-  exit 1
-fi
-if [ ! -f "$catalog" ]; then
-  echo 'No se encontró el catálogo de proteínas.'
+if [ -z "$ruta_corrida" ] || [ "${ruta_corrida:0:1}" != "/" ] || [ ! -d "$ruta_corrida" ]; then
+  echo 'La ruta no existe o no es una carpeta absoluta.'
   exit 1
 fi
 
@@ -31,18 +18,13 @@ rutas_orf=()
 rutas_fna=()
 for carpeta_muestra in "$ruta_corrida"/*; do
   if [ -f "$carpeta_muestra/origen.txt" ]; then
-    ruta_orf="$carpeta_muestra/01_orf"
-    if [ ! -s "$ruta_orf/orf.fna" ] || [ ! -s "$ruta_orf/orf.faa" ] || [ ! -s "$ruta_orf/orf.tsv" ]; then
-      echo "Faltan archivos ORF en: $carpeta_muestra"
-      exit 1
-    fi
     nombres_muestra+=("$(basename "$carpeta_muestra")")
-    rutas_orf+=("$ruta_orf")
+    rutas_orf+=("$carpeta_muestra/01_orf")
     rutas_fna+=("$(cat "$carpeta_muestra/origen.txt")")
   fi
 done
 if [ "${#nombres_muestra[@]}" -eq 0 ]; then
-  echo 'La carpeta existe, pero no contiene resultados de ORF-s-tractor.'
+  echo 'No se encontraron muestras en esa corrida.'
   exit 1
 fi
 printf 'Muestras encontradas: %s\n' "${#nombres_muestra[@]}"
@@ -82,6 +64,10 @@ run=$(realpath -- "$carpeta_salida")
 # -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
 # Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
 printf 'Fase 2: búsqueda de proteínas de starvation\n'
+if [ ! -s "$catalog" ]; then
+  echo 'No se encontró el catálogo de proteínas.'
+  exit 1
+fi
 cd "$run"
 mkdir tmp
 printf 'id\tarchivo\n' > muestras.tsv
