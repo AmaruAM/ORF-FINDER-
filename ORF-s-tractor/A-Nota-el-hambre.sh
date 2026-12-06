@@ -70,9 +70,10 @@ declare -A mejor_orf mejor_identidad mejor_cobertura mejor_evalue
 printf 'Fase 3: búsqueda BLASTP y resumen por muestra\n'
 for i in "${!nombres_muestra[@]}"; do
   muestra=${nombres_muestra[i]}
-  archivo_blast="$carpeta_salida/$muestra/blastp.tsv"
-  archivo_resumen="$carpeta_salida/$muestra/resumen_78.tsv"
-  mkdir "$carpeta_salida/$muestra"
+  carpeta_muestra="$carpeta_salida/$muestra"
+  archivo_blast="$carpeta_muestra/blastp.tsv"
+  archivo_resumen="$carpeta_muestra/resumen_78.tsv"
+  mkdir "$carpeta_muestra"
   printf 'Comparando muestra: %s\n' "$muestra"
 
   blastp \
@@ -83,8 +84,8 @@ for i in "${!nombres_muestra[@]}"; do
     -outfmt '6 qseqid sseqid pident sstart send slen evalue' \
     -out "$archivo_blast"
 
-  # Ordena cada gen por menor E-value y luego mayor identidad.
-  # El primer alineamiento de cada gen queda como su candidato más prometedor.
+  # Ordena por gen, menor E-value y mayor identidad.
+  # Se conserva el primer alineamiento de cada gen de referencia.
   while IFS=$'\t' read -r orf gen identidad inicio_ref fin_ref largo_ref evalue; do
     clave="$muestra|$gen"
     if [ -z "${mejor_orf[$clave]+x}" ] && [ "$largo_ref" -gt 0 ]; then
@@ -103,66 +104,7 @@ for i in "${!nombres_muestra[@]}"; do
   done < <(sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast")
 
   printf 'gen\tsistema\torf\tidentidad_pct\tcobertura_referencia_pct\tevalue\testado\n' > "$archivo_resumen"
-  while IFS=
-    if [ -n "${mejor_orf[$clave]+x}" ]; then
-      printf '%s\t%s\t%s\t%s\t%s\t%s\thit\n' \
-        "$gen" "$sistema" "${mejor_orf[$clave]}" "${mejor_identidad[$clave]}" \
-        "${mejor_cobertura[$clave]}" "${mejor_evalue[$clave]}" >> "$archivo_resumen"
-    else
-      printf '%s\t%s\tsin_hit\tNA\tNA\tNA\tsin_hit\n' \
-        "$gen" "$sistema" >> "$archivo_resumen"
-    fi
-  done < "$catalogo"
-done
-
-# ==============================
-# FASE 4. COMPARACIÓN DE IDENTIDAD ENTRE MUESTRAS
-# Reúne en una sola tabla la identidad de cada gen frente a la referencia en cada cepa.
-# ==============================
-
-printf 'Fase 4: comparación de identidad entre muestras\n'
-if [ "${#nombres_muestra[@]}" -lt 2 ]; then
-  echo 'Error de comparación: se necesitan al menos dos muestras.'
-  echo "Los resultados disponibles se conservaron en: $carpeta_salida"
-  exit 1
-fi
-
-archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
-{
-  printf 'gen\tsistema'
-  for muestra in "${nombres_muestra[@]}"; do
-    nombre_cepa=${muestra#resultados_}
-    printf '\t%s_identidad_pct' "$nombre_cepa"
-  done
-  printf '\n'
-
-  while IFS=
-    for muestra in "${nombres_muestra[@]}"; do
-      clave="$muestra|$gen"
-      if [ -n "${mejor_identidad[$clave]+x}" ]; then
-        printf '\t%s' "${mejor_identidad[$clave]}"
-      else
-        printf '\tsin_hit'
-      fi
-    done
-    printf '\n'
-  done < "$catalogo"
-} > "$archivo_comparacion"
-
-# ==============================
-# FASE 5. UBICACIÓN DE RESULTADOS
-# Muestra las tablas que se generaron.
-# ==============================
-
-printf 'Fase 5: resultados guardados\n'
-printf 'Carpeta: %s\n' "$carpeta_salida"
-for muestra in "${nombres_muestra[@]}"; do
-  printf '  %s/blastp.tsv\n' "$muestra"
-  printf '  %s/resumen_78.tsv\n' "$muestra"
-done
-printf '  comparacion_identidad.tsv\n'
-printf 'La comparación reporta identidad de cada cepa frente al catálogo de referencia.\n'
-\t' read -r gen sistema refseq secuencia evidencia cds; do
+  while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
     if [ "$gen" = "gen" ]; then
       continue
     fi
@@ -180,7 +122,7 @@ done
 
 # ==============================
 # FASE 4. COMPARACIÓN DE IDENTIDAD ENTRE MUESTRAS
-# Reúne en una sola tabla la identidad de cada gen frente a la referencia en cada cepa.
+# Reúne la identidad frente a la referencia para cada gen y cada cepa.
 # ==============================
 
 printf 'Fase 4: comparación de identidad entre muestras\n'
@@ -199,103 +141,10 @@ archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
   done
   printf '\n'
 
-  read -r encabezado_catalogo < "$catalogo"
   while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
-    printf '%s\t%s' "$gen" "$sistema"
-    for muestra in "${nombres_muestra[@]}"; do
-      clave="$muestra|$gen"
-      if [ -n "${mejor_identidad[$clave]+x}" ]; then
-        printf '\t%s' "${mejor_identidad[$clave]}"
-      else
-        printf '\tsin_hit'
-      fi
-    done
-    printf '\n'
-  done < "$catalogo"
-} > "$archivo_comparacion"
-
-# ==============================
-# FASE 5. UBICACIÓN DE RESULTADOS
-# Muestra las tablas que se generaron.
-# ==============================
-
-printf 'Fase 5: resultados guardados\n'
-printf 'Carpeta: %s\n' "$carpeta_salida"
-for muestra in "${nombres_muestra[@]}"; do
-  printf '  %s/blastp.tsv\n' "$muestra"
-  printf '  %s/resumen_78.tsv\n' "$muestra"
-done
-printf '  comparacion_identidad.tsv\n'
-printf 'La comparación reporta identidad de cada cepa frente al catálogo de referencia.\n'
-\t' read -r gen sistema refseq secuencia evidencia cds; do
     if [ "$gen" = "gen" ]; then
       continue
     fi
-    printf '%s\t%s' "$gen" "$sistema"
-    for muestra in "${nombres_muestra[@]}"; do
-      clave="$muestra|$gen"
-      if [ -n "${mejor_identidad[$clave]+x}" ]; then
-        printf '\t%s' "${mejor_identidad[$clave]}"
-      else
-        printf '\tsin_hit'
-      fi
-    done
-    printf '\n'
-  done < "$catalogo"
-} > "$archivo_comparacion"
-
-# ==============================
-# FASE 5. UBICACIÓN DE RESULTADOS
-# Muestra las tablas que se generaron.
-# ==============================
-
-printf 'Fase 5: resultados guardados\n'
-printf 'Carpeta: %s\n' "$carpeta_salida"
-for muestra in "${nombres_muestra[@]}"; do
-  printf '  %s/blastp.tsv\n' "$muestra"
-  printf '  %s/resumen_78.tsv\n' "$muestra"
-done
-printf '  comparacion_identidad.tsv\n'
-printf 'La comparación reporta identidad de cada cepa frente al catálogo de referencia.\n'
-\t' read -r gen sistema refseq secuencia evidencia cds; do
-    if [ "$gen" = "gen" ]; then
-      continue
-    fi
-    clave="$muestra|$gen"
-    if [ -n "${mejor_orf[$clave]+x}" ]; then
-      printf '%s\t%s\t%s\t%s\t%s\t%s\thit\n' \
-        "$gen" "$sistema" "${mejor_orf[$clave]}" "${mejor_identidad[$clave]}" \
-        "${mejor_cobertura[$clave]}" "${mejor_evalue[$clave]}" >> "$archivo_resumen"
-    else
-      printf '%s\t%s\tsin_hit\tNA\tNA\tNA\tsin_hit\n' \
-        "$gen" "$sistema" >> "$archivo_resumen"
-    fi
-  done < "$catalogo"
-done
-
-# ==============================
-# FASE 4. COMPARACIÓN DE IDENTIDAD ENTRE MUESTRAS
-# Reúne en una sola tabla la identidad de cada gen frente a la referencia en cada cepa.
-# ==============================
-
-printf 'Fase 4: comparación de identidad entre muestras\n'
-if [ "${#nombres_muestra[@]}" -lt 2 ]; then
-  echo 'Error de comparación: se necesitan al menos dos muestras.'
-  echo "Los resultados disponibles se conservaron en: $carpeta_salida"
-  exit 1
-fi
-
-archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
-{
-  printf 'gen\tsistema'
-  for muestra in "${nombres_muestra[@]}"; do
-    nombre_cepa=${muestra#resultados_}
-    printf '\t%s_identidad_pct' "$nombre_cepa"
-  done
-  printf '\n'
-
-  read -r encabezado_catalogo < "$catalogo"
-  while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
     printf '%s\t%s' "$gen" "$sistema"
     for muestra in "${nombres_muestra[@]}"; do
       clave="$muestra|$gen"
