@@ -1,207 +1,89 @@
-#!/usr/bin/env bash
-# Coincidencias de proteínas de respuesta a limitación nutricional en E. coli.
+#!/bin/bash
+# A-Nota-el-hambre: búsqueda local de proteínas ORF contra referencias de starvation.
 
+# ==============================
+# FASE 1. ENTRADA Y MUESTRAS
+# Solicita la corrida de ORF-s-tractor y el catálogo de proteínas.
+# ==============================
 
-# -------------------- FASE 1. ENTRADA Y VALIDACIÓN DE MUESTRAS --------------------
-# Ubica la corrida previa y guarda las rutas de sus muestras.
+printf 'Fase 1: entrada y muestras\n'
+read -e -p 'Ruta absoluta de la carpeta de corrida de ORF-s-tractor: ' ruta_corrida
+read -e -p 'Ruta absoluta de marcadores.tsv: ' catalogo
 
-printf 'Fase 1: localizar la corrida de ORF-s-tractor\n'
-read -e -p 'Ruta absoluta de la carpeta output de la corrida: ' ruta_corrida
 if [ -z "$ruta_corrida" ] || [ "${ruta_corrida:0:1}" != "/" ] || [ ! -d "$ruta_corrida" ]; then
-  echo 'La ruta no existe o no es una carpeta absoluta.'
+  echo 'La ruta de corrida debe ser una carpeta absoluta existente.'
   exit 1
 fi
-
-read -e -p 'Ruta absoluta del archivo marcadores.tsv: ' catalog
-if [ -z "$catalog" ] || [ "${catalog:0:1}" != "/" ] || [ ! -f "$catalog" ]; then
-  echo 'No se encontró marcadores.tsv en esa ruta.'
+if [ -z "$catalogo" ] || [ "${catalogo:0:1}" != "/" ] || [ ! -f "$catalogo" ]; then
+  echo 'No se encontró marcadores.tsv en esa ruta absoluta.'
   exit 1
 fi
 
 nombres_muestra=()
 rutas_orf=()
-rutas_fna=()
 for carpeta_muestra in "$ruta_corrida"/*; do
-  if [ -f "$carpeta_muestra/origen.txt" ]; then
+  if [ -f "$carpeta_muestra/origen.txt" ] && [ -f "$carpeta_muestra/01_orf/orf.faa" ]; then
     nombres_muestra+=("$(basename "$carpeta_muestra")")
     rutas_orf+=("$carpeta_muestra/01_orf")
-    rutas_fna+=("$(cat "$carpeta_muestra/origen.txt")")
   fi
 done
+
 if [ "${#nombres_muestra[@]}" -eq 0 ]; then
-  echo 'No se encontraron muestras en esa corrida.'
+  echo 'No se encontraron muestras con 01_orf/orf.faa.'
   exit 1
 fi
 printf 'Muestras encontradas: %s\n' "${#nombres_muestra[@]}"
 
+# ==============================
+# FASE 2. BASE LOCAL DE REFERENCIA
+# Convierte las proteínas del catálogo FASTA y las prepara para BLASTP.
+# ==============================
 
+printf 'Fase 2: preparación de la base local de proteínas\n'
+if ! command -v makeblastdb >/dev/null || ! command -v blastp >/dev/null; then
+  echo 'No se encontraron makeblastdb y blastp.'
+  echo 'Instala BLAST+: sudo apt-get update && sudo apt-get install -y ncbi-blast+'
+  exit 1
+fi
 
 carpeta_salida="$ruta_corrida/A-Nota-el-hambre"
 if [ -e "$carpeta_salida" ]; then
-  echo "Ya existen resultados de A-Nota en: $carpeta_salida"
-  echo 'Usa otra carpeta de corrida o mueve los resultados anteriores.'
+  echo "Ya existe la carpeta: $carpeta_salida"
+  echo 'Elige otra corrida para no sobrescribir los resultados.'
   exit 1
 fi
-if ! mkdir "$carpeta_salida"; then
-  echo 'No se pudo crear la carpeta de resultados de A-Nota.'
-  exit 1
-fi
-run="$carpeta_salida"
+mkdir "$carpeta_salida"
 
-# -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
-# Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
-printf 'Fase 2: búsqueda de proteínas de starvation\n'
-cd "$run"
-mkdir tmp
-printf 'id\tarchivo\n' > muestras.tsv
-printf 'muestra\tsistema\tproteina\taccesion_referencia\torf\tcontig\tinicio\tfin\thebra\tinicio_usado\tidentidad_aa_pct\tcobertura_referencia_pct\tcobertura_orf_pct\tidentidad_adn_pct\taa_comparados\testado\n' > coincidencias.tsv
-touch tmp/alelos.tsv
-printf 'Proteínas de referencia en el catálogo: %s\n' "$(awk 'END{print NR-1}' "$catalog")"
+awk -F '\t' 'NR>1 {print ">" $1; print $4}' "$catalogo" > "$carpeta_salida/referencias.faa"
+mkdir "$carpeta_salida/base_local"
+makeblastdb -in "$carpeta_salida/referencias.faa" -dbtype prot -out "$carpeta_salida/base_local/marcadores"
+
+# ==============================
+# FASE 3. BÚSQUEDA BLASTP POR MUESTRA
+# Compara cada ORF traducido contra la misma base local y guarda el resultado crudo.
+# ==============================
+
+printf 'Fase 3: búsqueda BLASTP por muestra\n'
 for i in "${!nombres_muestra[@]}"; do
-  sample=${nombres_muestra[i]}
-  printf '%s\t%s\n' "$sample" "${rutas_fna[i]}" >> muestras.tsv
-  printf '  Comparando muestra: %s\n' "$sample"
-  dir=${rutas_orf[i]}
-  awk -F '\t' -v sample="$sample" -v refs="$catalog" -v coords="$dir/orf.tsv" '
-  BEGIN{
-    OFS="\t"
-    getline < refs
-    while((getline < refs)>0){systemList[$1]=$2; acc[$1]=$3; protein[$1]=$4; referenceDNA[$1]=$6;index_ref($1)}
-    close(refs)
-    getline < coords
-    while((getline < coords)>0){location[$5]=$1; left[$5]=$2;right[$5]=$3;strand[$5]=$4}
-    close(coords)
-  }
-  # Indexar palabras de cinco aminoácidos para proponer desplazamientos.
-  function index_ref(g,   j,word,key) {
-    for(j=1;j+4<=length(protein[g]);j++){
-      word=substr(protein[g],j,5); freq[word]++; key=word SUBSEP freq[word]
-      seedgene[key]=g; seedpos[key]=j
-    }
-  }
-  function evaluate(g,delta,    ref,nr,nq,j,q0,r0,len,c,h,pid,qcov,rcov,tier,score){
-    ref=protein[g]; nr=length(ref); nq=length(peptide)
-    # Compara desde el inicio del ORF con el desplazamiento propuesto.
-    q0=(1+delta>1?1+delta:1); r0=q0-delta
-    len=nq-q0+1; if(nr-r0+1<len) len=nr-r0+1
-    if(len<30) return
-    qcov=100*len/nq; rcov=100*len/nr
-    if(qcov<30 || rcov<30) return
-    h=0
-    for(j=0;j<len;j++){
-      c=substr(peptide,q0+j,1)
-      if(c==substr(ref,r0+j,1)) h++
-    }
-    pid=100*h/len
-    if(pid<70) return
-    tier=(pid>=90 && qcov>=80 && rcov>=80 ? 2 : 1)
-    score=2*h-len
-    if(tier>level[g] || (tier==level[g] && score>points[g])){
-      level[g]=tier;points[g]=score;ident[g]=pid;covQ[g]=qcov;covR[g]=rcov
-      span[g]=len;queryBegin[g]=q0;refBegin[g]=r0
-    }
-  }
-  function process(    j,k,p,word,key,g,nq,delta,i,winner,strong,nt,a,b,kind,sets,total,dnaMatches,qnt,rnt,basesCompared,status){
-    peptide=proteins[id]
-    if(length(peptide)*3+3!=length(dna)){print "FASTA incompatibles para " id > "/dev/stderr"; exit 2}
-    delete visited; delete level; delete points
-    for(j=1;j+4<=length(peptide);j+=3){
-      word=substr(peptide,j,5)
-      if(!(word in freq)) continue
-      for(k=1;k<=freq[word];k++){
-        key=word SUBSEP k;g=seedgene[key];delta=j-seedpos[key]
-        if(!((g SUBSEP delta) in visited)){visited[g,delta]=1;evaluate(g,delta)}
-      }
-    }
-    strong=0
-    for(g in level) if(level[g]==2) strong++
-    for(g in level){
-      if(level[g]<1) continue
-      if(level[g]==1 || strong>1){
-        status=(level[g]==2?"ambiguo":"revisar")
-        total=split(systemList[g],sets,",")
-        for(i=1;i<=total;i++) print sample,sets[i],g,acc[g],id,location[id],left[id],right[id],strand[id],"no_asignado",sprintf("%.2f",ident[g]),sprintf("%.2f",covR[g]),sprintf("%.2f",covQ[g]),"NA",span[g],status >> "coincidencias.tsv"
-        continue
-      }
-      nt=dna
-      a=left[id];b=right[id]
-      kind="principal"
-      qnt=3*(queryBegin[g]-1)+1;rnt=3*(refBegin[g]-1)+1;basesCompared=3*span[g]
-      if(queryBegin[g]+span[g]-1==length(peptide) && refBegin[g]+span[g]-1==length(protein[g])) basesCompared+=3
-      dnaMatches=0
-      for(j=0;j<basesCompared;j++) if(substr(dna,qnt+j,1)==substr(referenceDNA[g],rnt+j,1)) dnaMatches++
-      status=(ident[g]==100 && covQ[g]==100 && covR[g]==100?"identica":"probable")
-      if(covQ[g]<100 || covR[g]<100) status="probable_cobertura_parcial"
-      total=split(systemList[g],sets,",")
-      for(i=1;i<=total;i++) print sample,sets[i],g,acc[g],id,location[id],a,b,strand[id],kind,sprintf("%.2f",ident[g]),sprintf("%.2f",covR[g]),sprintf("%.2f",covQ[g]),sprintf("%.2f",100*dnaMatches/basesCompared),span[g],status >> "coincidencias.tsv"
-      print sample,g,nt >> "tmp/alelos.tsv"
-    }
-  }
-  FILENAME==ARGV[1] {
-    if(/^>/){split(substr($0,2),header," "); proteinId=header[1]}
-    else if(NF) proteins[proteinId]=proteins[proteinId] $0
-    next
-  }
-  /^>/{if(id!="")process();split(substr($0,2),header," ");id=header[1];dna="";next}
-  {dna=dna $0}
-  END{if(id!="")process()}' "$dir/orf.faa" "$dir/orf.fna"
+  muestra=${nombres_muestra[i]}
+  mkdir "$carpeta_salida/$muestra"
+  printf 'Comparando muestra: %s\n' "$muestra"
+  blastp \
+    -query "${rutas_orf[i]}/orf.faa" \
+    -db "$carpeta_salida/base_local/marcadores" \
+    -evalue 1e-5 \
+    -outfmt '7 qseqid sseqid pident length qlen slen qstart qend sstart send evalue bitscore qcovhsp' \
+    -out "$carpeta_salida/$muestra/blastp.tsv"
 done
-# -------------------- FASE 3. RESULTADOS POR CEPA --------------------
-# Resume las asignaciones y separa las coincidencias en carpetas por muestra.
-printf 'Fase 3: resumen y tablas por cepa\n'
-{ head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t $'\t' -k2,2 -k1,1 -k3,3; } > tmp/coincidencias_todas.tsv
-awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
-BEGIN{OFS="\t"; print "muestra","proteinas_asignadas","proteinas_en_catalogo","asignadas_pct","candidatos_revision"}
-NR>1 {key=$1 SUBSEP $3; if($16=="revisar" || $16=="ambiguo") review[key]=1; else assigned[key]=1; samples[$1]=1}
-END{
-  while((getline line < "muestras.tsv")>0){
-    if(line !~ /^id\t/){split(line,f,"\t");sample=f[1];a=0;r=0
-      for(k in assigned)if(index(k,sample SUBSEP)==1)a++
-      for(k in review)if(index(k,sample SUBSEP)==1)r++
-      print sample,a,total,sprintf("%.2f",100*a/total),r
-    }
-  }
-}' tmp/coincidencias_todas.tsv | tee resumen.tsv
-mkdir -p por_cepa
-while IFS=$'\t' read -r sample original; do
-  [[ $sample == id ]] && continue
-  mkdir -p -- "por_cepa/$sample"
-  awk -F '\t' -v sample="$sample" 'NR==1 || $1==sample' tmp/coincidencias_todas.tsv > "por_cepa/$sample/coincidencias.tsv"
-done < muestras.tsv
-rm -f -- coincidencias.tsv
-# -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
-# Compara el ADN de las proteínas asignadas entre pares de muestras.
-printf 'Fase 4: comparación de variantes entre cepas\n'
-if [ "${#nombres_muestra[@]}" -lt 2 ]; then
-  echo 'Error de comparación: se necesita una segunda muestra.'
-  echo 'Se conservaron los resultados de búsqueda y resumen.'
-else
-  awk -F '\t' -v catfile="$catalog" '
-  BEGIN{
-    OFS="\t"; variants="variantes.tsv"
-    getline < catfile
-    while((getline < catfile)>0) genes[++ng]=$1
-    close(catfile)
-    getline < "muestras.tsv"
-    while((getline < "muestras.tsv")>0){split($0,f,"\t");samples[++nm]=f[1]}
-    close("muestras.tsv")
-  }
-  {key=$1 SUBSEP $2;copies[key]++;if(!(key in dna))dna[key]=$3;else if(dna[key]!=$3)mixed[key]=1}
-  END{
-    print "muestra_A","muestra_B","proteina","estado" > variants
-    for(i=1;i<=nm;i++)for(j=i+1;j<=nm;j++)for(g=1;g<=ng;g++){
-      a=samples[i] SUBSEP genes[g];b=samples[j] SUBSEP genes[g]
-      if(!copies[a]||!copies[b])state="no_evaluable"
-      else if(mixed[a]||mixed[b])state="multiples_alelos"
-      else state=(dna[a]==dna[b]?"identico":"diferente")
-      print samples[i],samples[j],genes[g],state > variants
-    }
-  }' tmp/alelos.tsv
-fi
-# -------------------- FASE 5. CIERRE Y UBICACIÓN DE RESULTADOS --------------------
-# Informa dónde quedaron las tablas.
-printf 'Fase 5: cierre y ubicación de resultados\n'
-rm -rf tmp
-printf 'Resultados guardados en: %s\n' "$run"
-printf '  por_cepa/CEPA/coincidencias.tsv\n  resumen.tsv\n  muestras.tsv\n'
-if [ "${#nombres_muestra[@]}" -ge 2 ]; then printf 'Archivo adicional: variantes.tsv\n'; fi
+
+# ==============================
+# FASE 4. UBICACIÓN DEL RESULTADO
+# Indica las tablas crudas que se revisarán antes de definir filtros.
+# ==============================
+
+printf 'Fase 4: resultados guardados\n'
+printf 'Carpeta: %s\n' "$carpeta_salida"
+for muestra in "${nombres_muestra[@]}"; do
+  printf '  %s/blastp.tsv\n' "$muestra"
+done
+printf 'Cada blastp.tsv conserva la salida tabular de BLASTP, incluidos los comentarios y consultas sin coincidencias.\n'
