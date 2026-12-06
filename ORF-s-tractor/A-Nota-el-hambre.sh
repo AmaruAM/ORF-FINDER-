@@ -4,28 +4,48 @@ base=$(dirname -- "$(realpath -- "$0")")
 catalog="$base/catalogo/marcadores.tsv"
 
 # -------------------- FASE 1. ENTRADA Y VALIDACIÓN DE MUESTRAS --------------------
-# Lee las salidas generadas previamente por ORF-s-tractor.
+# Localiza la salida de ORF-s-tractor y guarda las rutas para las fases siguientes.
 
-printf 'Fase 1: entrada y validación de muestras\n'
-read -e -p 'Ruta absoluta de una muestra o carpeta con varias muestras: ' ruta_orf
-read -e -p 'Ruta absoluta de la carpeta nueva para guardar resultados: ' carpeta_salida
+printf 'Fase 1: localizar la corrida de ORF-s-tractor\n'
+read -e -p 'Ruta absoluta de la carpeta output de la corrida: ' ruta_corrida
 
-if [ -z "$ruta_orf" ] || [ -z "$carpeta_salida" ]; then
-  echo 'Debes indicar las dos rutas.'
+if [ -z "$ruta_corrida" ]; then
+  echo 'Debes indicar la ruta de la corrida.'
   exit 1
 fi
-if [ "${ruta_orf:0:1}" != "/" ] || [ "${carpeta_salida:0:1}" != "/" ]; then
-  echo 'Escribe las dos rutas completas, comenzando con /.'
+if [ "${ruta_corrida:0:1}" != "/" ]; then
+  echo 'Escribe una ruta absoluta, comenzando con /.'
   exit 1
 fi
-if [ ! -d "$ruta_orf" ]; then
-  echo 'La carpeta de entrada no existe.'
+if [ ! -d "$ruta_corrida" ]; then
+  echo "No se encontró la carpeta: $ruta_corrida"
   exit 1
 fi
 if [ ! -f "$catalog" ]; then
   echo 'No se encontró el catálogo de proteínas.'
   exit 1
 fi
+
+nombres_muestra=()
+rutas_orf=()
+rutas_fna=()
+for carpeta_muestra in "$ruta_corrida"/*; do
+  if [ -f "$carpeta_muestra/origen.txt" ]; then
+    ruta_orf="$carpeta_muestra/01_orf"
+    if [ ! -s "$ruta_orf/orf.fna" ] || [ ! -s "$ruta_orf/orf.faa" ] || [ ! -s "$ruta_orf/orf.tsv" ]; then
+      echo "Faltan archivos ORF en: $carpeta_muestra"
+      exit 1
+    fi
+    nombres_muestra+=("$(basename "$carpeta_muestra")")
+    rutas_orf+=("$ruta_orf")
+    rutas_fna+=("$(cat "$carpeta_muestra/origen.txt")")
+  fi
+done
+if [ "${#nombres_muestra[@]}" -eq 0 ]; then
+  echo 'La carpeta existe, pero no contiene resultados de ORF-s-tractor.'
+  exit 1
+fi
+printf 'Muestras encontradas: %s\n' "${#nombres_muestra[@]}"
 
 echo 'A-Nota-el-hambre'
 echo '1. Buscar coincidencias por sistema'
@@ -39,38 +59,14 @@ elif [ "$choice" != "1" ] && [ "$choice" != "2" ]; then
   echo 'Opción inválida.'
   exit 1
 fi
-
-muestras_resultado=()
-if [ -f "$ruta_orf/origen.txt" ]; then
-  muestras_resultado=("$ruta_orf")
-else
-  for carpeta_muestra in "$ruta_orf"/*; do
-    if [ -f "$carpeta_muestra/origen.txt" ]; then
-      muestras_resultado+=("$carpeta_muestra")
-    fi
-  done
-fi
-if [ "${#muestras_resultado[@]}" -eq 0 ]; then
-  echo 'No se encontraron resultados de ORF-s-tractor en esa carpeta.'
+if [ "$choice" = "2" ] && [ "${#nombres_muestra[@]}" -lt 2 ]; then
+  echo 'Para comparar variantes se necesitan al menos dos muestras.'
   exit 1
 fi
 
-samples=()
-labels=()
-dirs=()
-for carpeta_muestra in "${muestras_resultado[@]}"; do
-  dir="$carpeta_muestra/01_orf"
-  if [ ! -s "$dir/orf.fna" ] || [ ! -s "$dir/orf.faa" ] || [ ! -s "$dir/orf.tsv" ]; then
-    echo "Faltan archivos ORF en: $carpeta_muestra"
-    exit 1
-  fi
-  labels+=("$(basename "$carpeta_muestra")")
-  samples+=("$(cat "$carpeta_muestra/origen.txt")")
-  dirs+=("$dir")
-done
-
-if [ "$choice" = "2" ] && [ "${#samples[@]}" -lt 2 ]; then
-  echo 'Para comparar variantes se necesitan al menos dos muestras.'
+read -e -p 'Ruta absoluta de la carpeta nueva para guardar resultados: ' carpeta_salida
+if [ -z "$carpeta_salida" ] || [ "${carpeta_salida:0:1}" != "/" ]; then
+  echo 'Escribe una ruta absoluta para la carpeta de salida.'
   exit 1
 fi
 if [ -e "$carpeta_salida" ]; then
@@ -82,7 +78,6 @@ if ! mkdir -p "$carpeta_salida"; then
   exit 1
 fi
 run=$(realpath -- "$carpeta_salida")
-printf 'Muestras encontradas: %s\n' "${#samples[@]}"
 
 # -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
 # Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
@@ -93,11 +88,11 @@ printf 'id\tarchivo\n' > muestras.tsv
 printf 'muestra\tsistema\tproteina\taccesion_referencia\torf\tcontig\tinicio\tfin\thebra\tinicio_usado\tidentidad_aa_pct\tcobertura_referencia_pct\tcobertura_orf_pct\tidentidad_adn_pct\taa_comparados\testado\n' > coincidencias.tsv
 touch tmp/alelos.tsv
 printf 'Proteínas de referencia en el catálogo: %s\n' "$(awk 'END{print NR-1}' "$catalog")"
-for i in "${!samples[@]}"; do
-  sample=${labels[i]}
-  printf '%s\t%s\n' "$sample" "${samples[i]}" >> muestras.tsv
+for i in "${!nombres_muestra[@]}"; do
+  sample=${nombres_muestra[i]}
+  printf '%s\t%s\n' "$sample" "${rutas_fna[i]}" >> muestras.tsv
   printf '  Comparando muestra: %s\n' "$sample"
-  dir=${dirs[i]}
+  dir=${rutas_orf[i]}
   awk -F '\t' -v sample="$sample" -v refs="$catalog" -v coords="$dir/orf.tsv" '
   BEGIN{
     OFS="\t"
@@ -238,4 +233,3 @@ rm -rf tmp
 printf 'Resultados guardados en: %s\n' "$run"
 printf '  por_cepa/CEPA/coincidencias.tsv\n  resumen.tsv\n  muestras.tsv\n'
 if [ "$choice" = "2" ]; then printf 'Archivo adicional: variantes.tsv\n'; fi
-
