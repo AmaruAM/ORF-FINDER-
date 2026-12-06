@@ -12,7 +12,7 @@ Ejecuta A-Nota-el-hambre después de ORF-s-tractor:
 bash A-Nota-el-hambre.sh
 ```
 
-Indica la ruta absoluta de la carpeta output de la corrida de ORF-s-tractor. Si la carpeta no existe, el script muestra un error; si existe, busca las muestras y guarda sus rutas para las fases siguientes. Luego solicita la opción de análisis y una ruta absoluta nueva para los resultados de A-Nota. La opción `1` genera coincidencias y resumen; la opción `2` añade la comparación de variantes y requiere al menos dos muestras.
+Indica la ruta absoluta de la carpeta output de la corrida de ORF-s-tractor. Si no existe o no contiene muestras, el script muestra un error. Si encuentra muestras, guarda sus rutas y continúa al menú: la opción `1` genera coincidencias y resumen, y la opción `2` añade la comparación de variantes y requiere al menos dos muestras. Los resultados se guardan automáticamente en `A-Nota-el-hambre/` dentro de la carpeta de corrida. Si esa subcarpeta ya existe, el script se detiene para no sobrescribir resultados.
 
 El análisis lee la proteína de `orf.faa`, las coordenadas de `orf.tsv` y el ADN de `orf.fna` para calcular identidad nucleotídica y comparar alelos. Los tres archivos deben proceder de la misma muestra.
 
