@@ -46,20 +46,17 @@ if [ "$choice" = "2" ] && [ "${#nombres_muestra[@]}" -lt 2 ]; then
   exit 1
 fi
 
-read -e -p 'Ruta absoluta de la carpeta nueva para guardar resultados: ' carpeta_salida
-if [ -z "$carpeta_salida" ] || [ "${carpeta_salida:0:1}" != "/" ]; then
-  echo 'Escribe una ruta absoluta para la carpeta de salida.'
-  exit 1
-fi
+carpeta_salida="$ruta_corrida/A-Nota-el-hambre"
 if [ -e "$carpeta_salida" ]; then
-  echo "La carpeta de salida ya existe: $carpeta_salida"
+  echo "Ya existen resultados de A-Nota en: $carpeta_salida"
+  echo 'Usa otra carpeta de corrida o mueve los resultados anteriores.'
   exit 1
 fi
-if ! mkdir -p "$carpeta_salida"; then
-  echo 'No se pudo crear la carpeta de salida.'
+if ! mkdir "$carpeta_salida"; then
+  echo 'No se pudo crear la carpeta de resultados de A-Nota.'
   exit 1
 fi
-run=$(realpath -- "$carpeta_salida")
+run="$carpeta_salida"
 
 # -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
 # Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
