@@ -5,18 +5,18 @@ read -e -p 'Ruta absoluta de un archivo .fna o carpeta con archivos .fna: ' inpu
 read -e -p 'Ruta absoluta de la carpeta donde guardar los resultados: ' output
 
 if [ -z "$input_path" ] || [ -z "$output" ]; then
-  echo 'Debes indicar la entrada y la carpeta de salida.' >&2
+  echo 'Debes indicar la entrada y la carpeta de salida.'
   exit 1
 fi
 if [ "${input_path:0:1}" != "/" ] || [ "${output:0:1}" != "/" ]; then
-  echo 'Debes escribir ambas rutas completas, comenzando con /.' >&2
+  echo 'Debes escribir ambas rutas completas, comenzando con /.'
   exit 1
 fi
 
 files=()
 if [ -f "$input_path" ]; then
   if [ "${input_path##*.}" != "fna" ]; then
-    echo 'El archivo debe terminar en .fna.' >&2
+    echo 'El archivo debe terminar en .fna.'
     exit 1
   fi
   files=("$input_path")
@@ -25,11 +25,11 @@ elif [ -d "$input_path" ]; then
     if [ -f "$file" ]; then files+=("$file"); fi
   done
 else
-  echo 'La ruta no es un archivo .fna ni una carpeta.' >&2
+  echo 'La ruta no es un archivo .fna ni una carpeta.'
   exit 1
 fi
 if [ "${#files[@]}" -eq 0 ]; then
-  echo 'No se encontraron archivos .fna.' >&2
+  echo 'No se encontraron archivos .fna.'
   exit 1
 fi
 mkdir -p "$output"
@@ -40,7 +40,7 @@ for input in "${files[@]}"; do
   name=${name%.fna}
   run="$output/resultados_$name"
   if ! mkdir "$run"; then
-    echo "No se pudo crear '$run'. Si ya existe, selecciona otro nombre o carpeta de salida." >&2
+    echo "No se pudo crear '$run'. Si ya existe, selecciona otro nombre o carpeta de salida."
     exit 1
   fi
   cd "$run"
@@ -55,7 +55,7 @@ printf 'Fase 1: extracción de ORF\n'
 
 header_count=$(grep -c '^>' "$input")
 if [ "$header_count" -ne 1 ]; then
-  echo 'Para esta prueba, cada .fna debe tener un solo registro FASTA.' >&2
+  echo 'Para esta prueba, cada .fna debe tener un solo registro FASTA.'
   exit 1
 fi
 
@@ -64,11 +64,11 @@ contig=${header#>}
 contig=${contig%% *}
 sequence=$(grep -v '^>' "$input" | tr -d '[:space:]' | tr 'a-z' 'A-Z')
 if [ -z "$sequence" ]; then
-  echo 'La secuencia FASTA está vacía.' >&2
+  echo 'La secuencia FASTA está vacía.'
   exit 1
 fi
 if echo "$sequence" | grep -q -E '[^ACGT]'; then
-  echo 'La secuencia debe contener únicamente A, C, G y T para esta prueba.' >&2
+  echo 'La secuencia debe contener únicamente A, C, G y T para esta prueba.'
   exit 1
 fi
 
