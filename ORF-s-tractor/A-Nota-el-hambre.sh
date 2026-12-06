@@ -181,12 +181,64 @@ for i in "${!samples[@]}"; do
   /^>/{if(id!="")process();split(substr($0,2),header," ");id=header[1];dna="";next}
   {dna=dna $0}
   END{if(id!="")process()}' "$dir/orf.faa" "$dir/orf.fna"
-  rm -rf -- "tmp/$sample"
 done
 # -------------------- FASE 3. RESULTADOS POR CEPA --------------------
 # Resume las asignaciones y separa las coincidencias en carpetas por muestra.
 printf 'Fase 3: resumen y tablas por cepa\n'
-{ head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t $'\\t' -k2,2 -k1,1 -k3,3; } > tmp/coincidencias_todas.tsv
+{ head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t  -k2,2 -k1,1 -k3,3; } > tmp/coincidencias_todas.tsv
+awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
+BEGIN{OFS="\t"; print "muestra","proteinas_asignadas","proteinas_en_catalogo","asignadas_pct","candidatos_revision"}
+NR>1 {key=$1 SUBSEP $3; if($16=="revisar" || $16=="ambiguo") review[key]=1; else assigned[key]=1; samples[$1]=1}
+END{
+  while((getline line < "muestras.tsv")>0){
+    if(line !~ /^id\t/){split(line,f,"\t");sample=f[1];a=0;r=0
+      for(k in assigned)if(index(k,sample SUBSEP)==1)a++
+      for(k in review)if(index(k,sample SUBSEP)==1)r++
+      print sample,a,total,sprintf("%.2f",100*a/total),r
+    }
+  }
+}' tmp/coincidencias_todas.tsv | tee resumen.tsv
+mkdir -p por_cepa
+while IFS=$'\t' read -r sample original; do
+  [[ $sample == id ]] && continue
+  mkdir -p -- "por_cepa/$sample"
+  awk -F '\t' -v sample="$sample" 'NR==1 || $1==sample' tmp/coincidencias_todas.tsv > "por_cepa/$sample/coincidencias.tsv"
+done < muestras.tsv
+rm -f -- coincidencias.tsv
+# -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
+# Compara el ADN de las proteínas asignadas entre pares de muestras.
+if [ "$choice" = "2" ]; then
+  printf 'Fase 4: comparación de variantes entre cepas\n'
+  awk -F '\t' -v catfile="$catalog" '
+  BEGIN{
+    OFS="\t"; variants="variantes.tsv"
+    getline < catfile
+    while((getline < catfile)>0) genes[++ng]=$1
+    close(catfile)
+    getline < "muestras.tsv"
+    while((getline < "muestras.tsv")>0){split($0,f,"\t");samples[++nm]=f[1]}
+    close("muestras.tsv")
+  }
+  {key=$1 SUBSEP $2;copies[key]++;if(!(key in dna))dna[key]=$3;else if(dna[key]!=$3)mixed[key]=1}
+  END{
+    print "muestra_A","muestra_B","proteina","estado" > variants
+    for(i=1;i<=nm;i++)for(j=i+1;j<=nm;j++)for(g=1;g<=ng;g++){
+      a=samples[i] SUBSEP genes[g];b=samples[j] SUBSEP genes[g]
+      if(!copies[a]||!copies[b])state="no_evaluable"
+      else if(mixed[a]||mixed[b])state="multiples_alelos"
+      else state=(dna[a]==dna[b]?"identico":"diferente")
+      print samples[i],samples[j],genes[g],state > variants
+    }
+  }' tmp/alelos.tsv
+fi
+# -------------------- FASE 5. CIERRE Y UBICACIÓN DE RESULTADOS --------------------
+# Informa dónde quedaron las tablas.
+printf 'Fase 5: cierre y ubicación de resultados\n'
+rm -rf tmp
+printf 'Resultados guardados en: %s\n' "$run"
+printf '  por_cepa/CEPA/coincidencias.tsv\n  resumen.tsv\n  muestras.tsv\n'
+if [ "$choice" = "2" ]; then printf 'Archivo adicional: variantes.tsv\n'; fi
+\t' -k2,2 -k1,1 -k3,3; } > tmp/coincidencias_todas.tsv
 awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
 BEGIN{OFS="\t"; print "muestra","proteinas_asignadas","proteinas_en_catalogo","asignadas_pct","candidatos_revision"}
 NR>1 {key=$1 SUBSEP $3; if($16=="revisar" || $16=="ambiguo") review[key]=1; else assigned[key]=1; samples[$1]=1}
