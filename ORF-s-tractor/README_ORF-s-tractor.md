@@ -1,6 +1,6 @@
 # ORF-s-tractor
 
-ORF-s-tractor analiza ensamblajes bacterianos en FASTA de ADN. Predice ORF completos de al menos 150 pb y calcula su composición GC. La predicción por codones no equivale a una anotación funcional definitiva.
+ORF-s-tractor analiza ensamblajes bacterianos en FASTA de ADN. Ejecuta tres etapas por muestra: extrae ORF completos de al menos 150 pb, compara su GC con el del genoma y traduce los ORF a proteínas. La predicción por codones no equivale a una anotación funcional definitiva.
 
 ## Ejecución
 
@@ -26,9 +26,7 @@ resultados/
 │   │   ├── orf.fna       ADN de los ORF candidatos
 │   │   ├── orf.faa       traducción de los ORF a proteínas
 │   │   └── orf.tsv       coordenadas, hebra, longitud, inicio y GC
-│   ├── 02_operones/
-│   │   └── grupos.tsv    grupos de ORF cercanos
-│   ├── 03_gc/
+│   ├── 02_gc/
 │   │   └── gc.tsv        GC por ORF y diferencia frente al genoma
 │   ├── resumen.tsv
 │   └── origen.txt        ruta del ensamblaje procesado
@@ -41,11 +39,10 @@ resultados/
 - `orf.fna` contiene la secuencia de ADN de cada candidato, incluido el codón STOP. `orf.faa` contiene su traducción sin el STOP terminal.
 - `orf.tsv` contiene una fila por ORF: contig, coordenadas inclusivas, hebra, identificador, longitud, inicios alternativos y GC.
 - Se buscan los inicios ATG, GTG y TTG y los STOP TAA, TAG y TGA en los seis marcos. Se conservan ORF completos desde 150 pb. Los contigs se tratan como lineales y una base ambigua interrumpe la búsqueda.
-- `02_operones/grupos.tsv` agrupa ORF no solapados del mismo contig y hebra, cuando la separación entre el final de uno y el inicio del siguiente es de 0 a 75 pb. La proximidad propone grupos candidatos; no confirma un promotor ni una transcripción conjunta.
-- `03_gc/gc.tsv` presenta para cada ORF el GC ya calculado en `orf.tsv` y `delta_pp`, la diferencia en puntos porcentuales frente al GC global. El script cuenta las bases A/C/G/T y G/C del genoma con `grep -oi` y `wc -l`; AWK calcula el porcentaje global. Luego AWK lee los campos de `orf.tsv` y crea una tabla con todos los ORF y su diferencia frente al genoma. No hay filtro de atípicos ni etiqueta de adquisición.
-- `resumen.tsv` informa contigs, número de ORF, GC del ensamblaje, grupos posibles, ORF agrupados, ORF de al menos 300 pb usados como referencia descriptiva y tiempo.
+- `02_gc/gc.tsv` presenta para cada ORF el GC ya calculado en `orf.tsv` y `delta_pp`, la diferencia en puntos porcentuales frente al GC global. El script cuenta las bases A/C/G/T y G/C del genoma con `grep -oi` y `wc -l`; AWK calcula el porcentaje global. Luego AWK lee los campos de `orf.tsv` y crea una tabla con todos los ORF y su diferencia frente al genoma. No hay filtro de atípicos ni etiqueta de adquisición.
+- `resumen.tsv` informa contigs, número de ORF, GC del ensamblaje y tiempo.
 
-Se requiere Bash 4+, AWK y utilidades habituales de GNU (`sort`, `tail`, `grep`, `cut`, `wc`). AWK busca ORF y calcula el GC de cada uno durante la primera lectura; `grep` y `wc` cuentan G/C y bases canónicas del genoma completo; AWK usa `BEGIN`, `NR`, campos (`$5`, `$6`, `$8`) y resta para crear la tabla de GC. La corrida avanza por muestra: ORF y proteína, posibles operones, GC; luego procesa el siguiente `.fna`.
+Se requiere Bash 4+, AWK y utilidades habituales de GNU (`grep`, `cut`, `wc`). AWK busca ORF y calcula el GC de cada uno durante la primera lectura; `grep` y `wc` cuentan G/C y bases canónicas del genoma completo; AWK usa `BEGIN`, `NR`, campos (`$5`, `$6`, `$8`) y resta para crear la tabla de GC. La corrida avanza por muestra: extracción de ORF, GC y traducción a proteína; luego procesa el siguiente `.fna`.
 
 ## Análisis posterior con A-Nota-el-hambre
 
