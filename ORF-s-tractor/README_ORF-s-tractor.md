@@ -17,10 +17,10 @@ El programa pregunta la ruta de entrada y la carpeta donde guardará los resulta
 ## Fases
 
 1. **Validación:** comprueba que cada archivo tenga un solo encabezado FASTA, una secuencia no vacía y bases A/C/G/T.
-2. **Extracción de ORF:** revisa las dos hebras y los tres marcos de lectura. Considera inicios ATG, GTG y TTG; termina cada candidato en el siguiente TAA, TAG o TGA del marco. Conserva ORF de al menos 258 pb.
+2. **Extracción de ORF:** revisa las dos hebras y los tres marcos de lectura. Considera inicios ATG, GTG y TTG, y paradas TAA, TAG y TGA. Para cada parada conserva el candidato más largo que supera 258 pb; los inicios posteriores dentro del mismo tramo no se guardan como ORF separados.
 3. **Traducción:** traduce el ADN de cada ORF a una secuencia de aminoácidos.
 
-La búsqueda de ORF no confirma por sí sola que una región se exprese o produzca una proteína funcional.
+Esta regla reduce las salidas, pero puede extender un ORF por delante del inicio biológico real. Por eso son candidatos para la búsqueda posterior, no una anotación definitiva de genes. La búsqueda de ORF tampoco confirma expresión ni función proteica.
 
 ## Salidas por muestra
 
@@ -34,7 +34,7 @@ resultados_MG1655/
 └── origen.txt
 ```
 
-- `orf.fna`: secuencias de ADN de los ORF candidatos.
+- `orf.fna`: secuencias de ADN de los ORF candidatos, orientadas 5′ a 3′.
 - `orf.tsv`: contig, coordenadas inclusivas, hebra, identificador y longitud en pb.
 - `orf.faa`: traducción de los ORF a proteínas. A-Nota-el-hambre lee este archivo junto con `orf.fna` y `orf.tsv` desde `01_orf/`.
 - `resumen.tsv`: número de registros procesados y ORF candidatos.
