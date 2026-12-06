@@ -32,8 +32,12 @@ else
   fi
   read -e -r -p 'Carpeta de salida [resultados]: ' parent
   if [[ $parent == "~/"* ]]; then parent="$HOME/${parent:2}"; fi
-  printf '%s\n' 'A-Nota-el-hambre' '1. Buscar coincidencias por sistema' '2. Buscar coincidencias y comparar variantes' '0. Salir'
-  read -r -p 'Opción [1]: ' choice
+  echo 'A-Nota-el-hambre'
+  echo '1. Buscar coincidencias por sistema'
+  echo '2. Buscar coincidencias y comparar variantes'
+  echo '0. Salir'
+  echo 'Elige una opción [1]:'
+  read -r choice
 fi
 parent=${parent:-resultados}; choice=${choice:-1}
 if [[ $choice == 0 ]]; then
