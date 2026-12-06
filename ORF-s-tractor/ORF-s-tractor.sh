@@ -1,7 +1,6 @@
 #!/bin/bash
 # ORF-s-tractor: extracción de ORF, posibles operones y proteínas.
 
-echo 'ORF-s-tractor'
 read -e -p 'Ruta absoluta de un archivo .fna o carpeta con archivos .fna: ' input_path
 read -e -p 'Ruta absoluta de la carpeta donde guardar los resultados: ' output
 
