@@ -13,7 +13,23 @@ if [[ ${1:-} == --sample ]]; then
 else
   (($# <= 2)) || { echo 'Indica una ruta de entrada y una carpeta de salida.' >&2; exit 2; }
   input=${1:-}
-  if [[ -z $input ]]; then read -e -r -p 'Ruta del archivo .fna o carpeta con archivos .fna: ' input; fi
+  if [[ -z $input ]]; then
+    echo 'ORF-s-tractor'
+    echo '1. Procesar un archivo .fna'
+    echo '2. Procesar una carpeta con archivos .fna'
+    echo 'Elige una opción:'
+    read -r input_type
+    if [[ $input_type == 1 ]]; then
+      echo 'Escribe la ruta del archivo .fna:'
+      read -e -r input
+    elif [[ $input_type == 2 ]]; then
+      echo 'Escribe la ruta de la carpeta con archivos .fna:'
+      read -e -r input
+    else
+      echo 'Opción inválida.' >&2
+      exit 2
+    fi
+  fi
   if [[ $input == "~/"* ]]; then input="$HOME/${input:2}"; fi
   shopt -s nullglob
   if [[ -d $input ]]; then files=("$input"/*.fna); else files=("$input"); fi
@@ -22,7 +38,10 @@ else
     [[ -f $file && -r $file && $file == *.fna ]] || { echo "Archivo .fna ilegible: $file" >&2; exit 1; }
   done
   output=${2:-}
-  if [[ -z $output ]]; then read -e -r -p 'Carpeta donde guardar los resultados: ' output; fi
+  if [[ -z $output ]]; then
+    echo 'Escribe la carpeta donde guardar los resultados:'
+    read -e -r output
+  fi
   [[ -n $output ]] || { echo 'Indica una carpeta de salida.' >&2; exit 1; }
   if [[ $output == "~/"* ]]; then output="$HOME/${output:2}"; fi
   mkdir -p -- "$output"
