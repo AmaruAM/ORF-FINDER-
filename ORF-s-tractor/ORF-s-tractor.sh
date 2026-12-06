@@ -71,7 +71,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 SECONDS=0
 cd -- "$run"
-# FASE 1. IDENTIFICACIÓN Y TRADUCCIÓN DE ORF
+# FASE 1. IDENTIFICACIÓN Y EXTRACCIÓN DE ORF
 mkdir 01_orf
 printf '[1/3] Buscando ORF en %s...\n' "$(basename -- "$input")"
 awk '
@@ -156,6 +156,16 @@ if [[ $genome_bases -eq 0 ]]; then
 fi
 genome_gc=$(awk -v gc="$genome_gc_bases" -v total="$genome_bases" 'BEGIN { print gc * 100 / total }')
 printf 'gc_ensamblaje_pct\t%s\n' "$genome_gc" >> resumen.tsv
+# FASE 2. COMPOSICIÓN GC
+printf '[2/3] Comparando GC de cada ORF con el ensamblaje...\n'
+mkdir 02_gc
+awk -F '\t' -v genome="$genome_gc" 'BEGIN {
+  OFS="\t"; out="03_gc/gc.tsv"
+  print "orf","longitud_pb","gc_pct","delta_pp" > out
+}
+NR>1 {print $5,$6,$8,$8-genome > out}' 01_orf/orf.tsv
+# FASE 3. TRADUCCIÓN A PROTEÍNA
+printf '[3/3] Traduciendo ORF a proteína...\n'
 translate_orf() {
   protein=
   initial_codon=${sequence:0:3}
@@ -210,74 +220,9 @@ while read -r line; do
   fi
 done < 01_orf/orf.fna
 if [[ -n $header ]]; then translate_orf; fi
-# FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
-printf '[2/3] Agrupando ORF vecinos del mismo contig y hebra...\n'
-mkdir 02_operones
-printf 'grupo\tcontig\thebra\torf_orden_genomico\tdistancias_pb\n' > 02_operones/grupos.tsv
-groups=0
-members=0
-group_count=0
-group_ids=
-group_gaps=
-previous_contig=
-previous_strand=
-previous_end=0
-last_kept_end=0
-flush_group() {
-  if (( group_count >= 2 )); then
-    groups=$((groups + 1))
-    members=$((members + group_count))
-    printf '%s\t%s\t%s\t%s\t%s\n' "$groups" "$previous_contig" "$previous_strand" "$group_ids" "$group_gaps" >> 02_operones/grupos.tsv
-  fi
-}
-while IFS=$'\t' read -r contig start end strand id length alt gc; do
-  if [[ $contig != "$previous_contig" || $strand != "$previous_strand" ]]; then
-    flush_group
-    group_count=0
-    group_ids=
-    group_gaps=
-    last_kept_end=0
-    previous_contig=$contig
-    previous_strand=$strand
-  fi
-  # Si un ORF se superpone con el anterior, se omite para comparar vecinos no solapados.
-  if (( start <= last_kept_end )); then continue; fi
-  if (( group_count > 0 )); then
-    distance=$((start - previous_end - 1))
-    if (( distance >= 0 && distance <= 75 )); then
-      group_ids="$group_ids,$id"
-      if (( group_count > 1 )); then group_gaps="$group_gaps,"; fi
-      group_gaps="$group_gaps$distance"
-      group_count=$((group_count + 1))
-    else
-      flush_group
-      group_count=1
-      group_ids=$id
-      group_gaps=
-    fi
-  else
-    group_count=1
-    group_ids=$id
-    group_gaps=
-  fi
-  previous_end=$end
-  last_kept_end=$end
-done < <(tail -n +2 01_orf/orf.tsv | sort -t $'\t' -k1,1 -k4,4 -k2,2n -k6,6nr)
-flush_group
-printf 'posibles_operones\t%s\norf_en_grupos\t%s\n' "$groups" "$members" >> resumen.tsv
-printf 'Posibles operones agrupados: %s\n' "$groups"
-
-# FASE 3. COMPOSICIÓN GC
-printf '[3/3] Comparando GC de cada ORF con el ensamblaje...\n'
-mkdir 03_gc
-awk -F '\t' -v genome="$genome_gc" 'BEGIN {
-  OFS="\t"; out="03_gc/gc.tsv"
-  print "orf","longitud_pb","gc_pct","delta_pp" > out
-}
-NR>1 {print $5,$6,$8,$8-genome > out}' 01_orf/orf.tsv
 printf 'tiempo_segundos\t%s\n' "$SECONDS" >> resumen.tsv
 cat resumen.tsv
 printf '\nResultados para %s: %s\n' "$(basename -- "$input")" "$run"
-printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 01_orf/orf.faa, 02_operones/grupos.tsv, 03_gc/gc.tsv y resumen.tsv\n'
+printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 01_orf/orf.faa, 02_gc/gc.tsv y resumen.tsv\n'
 printf '%s\n' "$input" > origen.txt
 complete=1
