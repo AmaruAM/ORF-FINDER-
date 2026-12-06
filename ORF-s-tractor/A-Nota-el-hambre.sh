@@ -73,7 +73,8 @@ for i in "${!nombres_muestra[@]}"; do
     -query "${rutas_orf[i]}/orf.faa" \
     -db "$carpeta_temporal/marcadores" \
     -evalue 1e-5 \
-    -outfmt '7 qseqid sseqid pident length qlen slen qstart qend sstart send evalue bitscore qcovhsp' \
+    -max_target_seqs 78 \
+    -outfmt '6 qseqid sseqid pident sstart send slen evalue' \
     -out "$carpeta_salida/$muestra/blastp.tsv"
 done
 
@@ -87,4 +88,4 @@ printf 'Carpeta: %s\n' "$carpeta_salida"
 for muestra in "${nombres_muestra[@]}"; do
   printf '  %s/blastp.tsv\n' "$muestra"
 done
-printf 'Cada blastp.tsv conserva la salida tabular de BLASTP, incluidos los comentarios y consultas sin coincidencias.\n'
+printf 'Cada blastp.tsv contiene solo alineamientos; los ORF sin hit no generan filas.\n'

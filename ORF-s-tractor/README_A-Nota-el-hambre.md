@@ -36,10 +36,11 @@ El script prepara temporalmente un FASTA de las referencias desde las columnas `
 La búsqueda usa estos parámetros:
 
 - `-evalue 1e-5`: umbral exploratorio para guardar alineamientos con evidencia estadística más sólida.
-- `-outfmt 7`: tabla delimitada por tabulaciones con líneas de comentario y encabezados de campos.
-- Campos solicitados: identificador del ORF, gen de referencia, identidad porcentual, longitud alineada, longitudes completas de consulta y referencia, coordenadas del alineamiento, E-value, bit score y cobertura del ORF por HSP.
+- `-max_target_seqs 78`: permite reportar hasta las 78 proteínas del catálogo por consulta.
+- `-outfmt 6`: genera una tabla tabulada sin comentarios. Los ORF sin alineamientos no aparecen como filas; la tabla de 78 genes los podrá marcar como `sin_hit`.
+- Campos solicitados: ORF (`qseqid`), gen de referencia (`sseqid`), identidad (`pident`), coordenadas del alineamiento en la referencia (`sstart`, `send`), longitud de referencia (`slen`) y E-value.
 
-Los campos de salida y el formato 7 están documentados por NCBI [1]. `qcovhsp` es la cobertura de la secuencia consulta en un HSP; `qlen`, `slen` y las coordenadas permiten calcular cobertura de consulta y de referencia en la siguiente etapa. En esta prueba todavía no se clasifican las coincidencias ni se elige un único ORF por gen: conservamos la salida cruda para revisar los valores de ambas muestras antes de decidir los filtros.
+Los campos y formatos de salida están documentados por NCBI [1]. Las coordenadas y la longitud de la referencia permiten calcular qué fracción de la proteína de referencia cubre el alineamiento. La salida conserva alineamientos candidatos para que la siguiente fase los resuma por gen.
 
 ## Salida
 
@@ -51,13 +52,12 @@ A-Nota-el-hambre/
 └── resultados_W3110/blastp.tsv
 ```
 
-Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` incluye los comentarios de BLAST y los alineamientos de esa muestra. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
+Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` contiene los alineamientos de esa muestra, sin comentarios de BLAST. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
 
 Para inspeccionar unas líneas en la terminal:
 
 ```bash
 head -n 20 "/ruta/de/la/corrida/A-Nota-el-hambre/resultados_MG1655/blastp.tsv"
-grep -v '^#' "/ruta/de/la/corrida/A-Nota-el-hambre/resultados_MG1655/blastp.tsv" | head -n 10
 ```
 
 ## Referencias
