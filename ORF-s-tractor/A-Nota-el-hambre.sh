@@ -128,7 +128,7 @@ for i in "${!samples[@]}"; do
     while((getline < refs)>0){systemList[$1]=$2; acc[$1]=$3; protein[$1]=$4; referenceDNA[$1]=$6;index_ref($1)}
     close(refs)
     getline < coords
-    while((getline < coords)>0){location[$5]=$1; left[$5]=$2;right[$5]=$3;strand[$5]=$4; allowedStarts[$5]=$7}
+    while((getline < coords)>0){location[$5]=$1; left[$5]=$2;right[$5]=$3;strand[$5]=$4}
     close(coords)
   }
   # Indexar palabras de cinco aminoácidos para proponer desplazamientos.
@@ -138,18 +138,13 @@ for i in "${!samples[@]}"; do
       seedgene[key]=g; seedpos[key]=j
     }
   }
-  function evaluate(g,delta,    ref,nr,nq,j,q0,r0,len,bestDist,p,first,c,dist,h,pid,qcov,rcov,tier,score){
+  function evaluate(g,delta,    ref,nr,nq,j,q0,r0,len,c,h,pid,qcov,rcov,tier,score){
     ref=protein[g]; nr=length(ref); nq=length(peptide)
-    # Inicio válido más próximo al comienzo proyectado de la referencia.
-    bestDist=nq+nr+1
-    for(j=1;j<=nStarts;j++){
-      p=starts[j]; dist=p-(1+delta); if(dist<0) dist=-dist
-      if(dist<bestDist){first=p;bestDist=dist}
-    }
-    q0=(first>1+delta?first:1+delta); r0=q0-delta
+    # Compara desde el inicio del ORF con el desplazamiento propuesto.
+    q0=(1+delta>1?1+delta:1); r0=q0-delta
     len=nq-q0+1; if(nr-r0+1<len) len=nr-r0+1
     if(len<30) return
-    qcov=100*len/(nq-first+1); rcov=100*len/nr
+    qcov=100*len/nq; rcov=100*len/nr
     if(qcov<30 || rcov<30) return
     h=0
     for(j=0;j<len;j++){
@@ -168,14 +163,7 @@ for i in "${!samples[@]}"; do
   function process(    j,k,p,word,key,g,nq,delta,i,winner,strong,nt,a,b,kind,sets,total,dnaMatches,qnt,rnt,basesCompared,status){
     peptide=proteins[id]
     if(length(peptide)*3+3!=length(dna)){print "FASTA incompatibles para " id > "/dev/stderr"; exit 2}
-    nStarts=1; starts[1]=1; delete visited; delete level; delete points
-    if(allowedStarts[id]!="."){
-      total=split(allowedStarts[id],anchors,",")
-      for(j=1;j<=total;j++){
-        delta=(strand[id]=="+" ? anchors[j]-left[id] : right[id]-anchors[j])
-        starts[++nStarts]=1+delta/3
-      }
-    }
+    delete visited; delete level; delete points
     for(j=1;j+4<=length(peptide);j+=3){
       word=substr(peptide,j,5)
       if(!(word in freq)) continue
@@ -194,9 +182,9 @@ for i in "${!samples[@]}"; do
         for(i=1;i<=total;i++) print sample,sets[i],g,acc[g],id,location[id],left[id],right[id],strand[id],"no_asignado",sprintf("%.2f",ident[g]),sprintf("%.2f",covR[g]),sprintf("%.2f",covQ[g]),"NA",span[g],status >> "coincidencias.tsv"
         continue
       }
-      p=3*(startAA[g]-1);nt=substr(dna,p+1)
-      a=left[id];b=right[id];if(strand[id]=="+") a+=p;else b-=p
-      kind=(p?"alternativo":"principal")
+      nt=dna
+      a=left[id];b=right[id]
+      kind="principal"
       qnt=3*(queryBegin[g]-1)+1;rnt=3*(refBegin[g]-1)+1;basesCompared=3*span[g]
       if(queryBegin[g]+span[g]-1==length(peptide) && refBegin[g]+span[g]-1==length(protein[g])) basesCompared+=3
       dnaMatches=0
