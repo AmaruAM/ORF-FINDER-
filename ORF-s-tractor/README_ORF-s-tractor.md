@@ -45,7 +45,7 @@ resultados/
 - `03_gc/gc.tsv` presenta el GC de cada ORF y `delta_pp`, la diferencia en puntos porcentuales entre ese valor y el GC global del ensamblaje. Una diferencia es descriptiva y por sí sola no demuestra adquisición genética.
 - `resumen.tsv` informa contigs, número de ORF, GC del ensamblaje, grupos posibles, ORF agrupados, ORF de al menos 300 pb usados como referencia descriptiva y tiempo.
 
-Se requiere Bash 4+, AWK y utilidades habituales de GNU (`sort`, `tail`, `grep`, `cut`). AWK realiza la búsqueda por codones y la traducción; Bash y `sort` agrupan los ORF vecinos.
+Se requiere Bash 4+, AWK y utilidades habituales de GNU (`sort`, `tail`, `grep`, `cut`). AWK busca ORF en el ensamblaje y calcula GC; Bash traduce las secuencias y agrupa los ORF vecinos.
 
 ## Análisis posterior con A-Nota-el-hambre
 
@@ -54,6 +54,16 @@ Para analizar todas las muestras generadas en una carpeta de resultados, ejecuta
 ```bash
 bash A-Nota-el-hambre.sh --orf /ruta/resultados_orf /ruta/resultados_starvation 1
 ```
+
+## Traducción de ADN a proteína
+
+La traducción se realiza con Bash. El bucle `while read` reúne las líneas de cada registro FASTA. Luego un bucle `for` extrae codones de tres bases con `${secuencia:posición:3}`; una serie de condicionales `if/elif` asigna el aminoácido correspondiente y detiene la traducción al llegar a un codón STOP. Los codones de inicio GTG y TTG se representan como metionina en la primera posición.
+
+La guía de la semana 10 enseña a extraer codones por posición, la semana 13 los bucles `for` y la semana 14 los condicionales. La tabla completa de correspondencia de codones se incorpora al script usando el código genético bacteriano; la guía no ofrece por sí sola una rutina completa de traducción.
+
+- [Sesión 10: subcadenas y lectura de codones](https://github.com/1ABL0014/Principios_Programacion_Bioinformatica/blob/main/Sesion_10/README.md)
+- [Sesión 13: bucles for](https://github.com/1ABL0014/Principios_Programacion_Bioinformatica/blob/main/Sesion_13/README.md)
+- [Sesión 14: if, elif y else](https://github.com/1ABL0014/Principios_Programacion_Bioinformatica/blob/main/Sesion_14/README.md)
 
 ## Referencias
 
