@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Coincidencias de proteínas de respuesta a limitación nutricional en E. coli.
-export LC_ALL=C
 base=$(dirname -- "$(realpath -- "$0")")
 catalog="$base/catalogo/marcadores.tsv"
 # -------------------- FASE 1. MENÚ Y VALIDACIÓN DE MUESTRAS --------------------
