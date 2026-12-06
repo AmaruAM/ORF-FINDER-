@@ -47,8 +47,8 @@ Los resultados se guardan dentro de la carpeta de corrida seleccionada:
 A-Nota-el-hambre/
 ├── referencias.faa
 ├── base_local/                 archivos binarios de la base BLAST
-├── MG1655/blastp.tsv
-└── W3110/blastp.tsv
+├── resultados_MG1655/blastp.tsv
+└── resultados_W3110/blastp.tsv
 ```
 
 Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` incluye los comentarios de BLAST y los alineamientos de esa muestra. Si un archivo ya existe en `A-Nota-el-hambre`, el script se detiene para evitar sobrescribirlo.
