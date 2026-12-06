@@ -31,7 +31,9 @@ El script detecta las muestras a partir de `origen.txt` y usa sus proteínas ya 
 
 ## Configuración de esta prueba
 
-El script crea `referencias.faa` desde las columnas `gen` y `secuencia_aa` del catálogo. Luego ejecuta `makeblastdb` con `-dbtype prot` para generar la base local de proteínas. Por cada muestra, `blastp` compara `orf.faa` contra esa base con:
+El script prepara temporalmente un FASTA de las referencias desde las columnas `gen` y `secuencia_aa` del catálogo. Luego ejecuta `makeblastdb` con `-dbtype prot` y compara cada `orf.faa` contra esa base local mediante `blastp`. Los archivos auxiliares se eliminan al terminar; la carpeta de resultados conserva únicamente una tabla por muestra.
+
+La búsqueda usa estos parámetros:
 
 - `-evalue 1e-5`: umbral exploratorio para guardar alineamientos con evidencia estadística más sólida.
 - `-outfmt 7`: tabla delimitada por tabulaciones con líneas de comentario y encabezados de campos.
@@ -45,13 +47,11 @@ Los resultados se guardan dentro de la carpeta de corrida seleccionada:
 
 ```text
 A-Nota-el-hambre/
-├── referencias.faa
-├── base_local/                 archivos binarios de la base BLAST
 ├── resultados_MG1655/blastp.tsv
 └── resultados_W3110/blastp.tsv
 ```
 
-Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` incluye los comentarios de BLAST y los alineamientos de esa muestra. Si un archivo ya existe en `A-Nota-el-hambre`, el script se detiene para evitar sobrescribirlo.
+Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` incluye los comentarios de BLAST y los alineamientos de esa muestra. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
 
 Para inspeccionar unas líneas en la terminal:
 

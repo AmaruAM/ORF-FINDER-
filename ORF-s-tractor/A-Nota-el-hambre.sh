@@ -54,9 +54,10 @@ if [ -e "$carpeta_salida" ]; then
 fi
 mkdir "$carpeta_salida"
 
-awk -F '\t' 'NR>1 {print ">" $1; print $4}' "$catalogo" > "$carpeta_salida/referencias.faa"
-mkdir "$carpeta_salida/base_local"
-makeblastdb -in "$carpeta_salida/referencias.faa" -dbtype prot -out "$carpeta_salida/base_local/marcadores"
+carpeta_temporal=$(mktemp -d)
+trap 'rm -rf "$carpeta_temporal"' EXIT
+awk -F '\t' 'NR>1 {print ">" $1; print $4}' "$catalogo" > "$carpeta_temporal/referencias.faa"
+makeblastdb -in "$carpeta_temporal/referencias.faa" -dbtype prot -out "$carpeta_temporal/marcadores"
 
 # ==============================
 # FASE 3. BÚSQUEDA BLASTP POR MUESTRA
@@ -70,7 +71,7 @@ for i in "${!nombres_muestra[@]}"; do
   printf 'Comparando muestra: %s\n' "$muestra"
   blastp \
     -query "${rutas_orf[i]}/orf.faa" \
-    -db "$carpeta_salida/base_local/marcadores" \
+    -db "$carpeta_temporal/marcadores" \
     -evalue 1e-5 \
     -outfmt '7 qseqid sseqid pident length qlen slen qstart qend sstart send evalue bitscore qcovhsp' \
     -out "$carpeta_salida/$muestra/blastp.tsv"
