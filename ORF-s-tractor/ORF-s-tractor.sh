@@ -56,7 +56,14 @@ if (($# == 0)); then
   opt=${opt:-1}; ini=${ini:-1}
   [[ $opt =~ ^[1-4]$ && $ini =~ ^[12]$ ]] || { echo 'Opción inválida.' >&2; exit 2; }
   mkdir -p -- "$root/corridas"
-  run=$(mktemp -d -- "$root/corridas/$(date +%Y%m%d_%H%M%S)_${group}.XXXXXX")
+  run_name=$group
+  suffix=2
+  while [[ -e "$root/corridas/$run_name" ]]; do
+    run_name="${group}_${suffix}"
+    suffix=$((suffix + 1))
+  done
+  run="$root/corridas/$run_name"
+  mkdir -- "$run"
   printf 'Carpeta de esta corrida: %s\n' "$run"
   mkdir -- "$run/genomas"
   printf 'muestra\torigen\n' > "$run/muestras.tsv"
