@@ -8,7 +8,7 @@ ORF-s-tractor lee un ensamblaje bacteriano `.fna` o una carpeta que contenga var
 bash ORF-s-tractor.sh
 ```
 
-El script pide la ruta de entrada y dónde guardar los resultados. No copia ni mueve los archivos `.fna`. Si la entrada es una carpeta, procesa los `.fna` que contiene. Si el nombre de una carpeta de resultados ya existe, agrega un sufijo numérico.
+El script pide la ruta de entrada y dónde guardar los resultados. No copia ni mueve los archivos `.fna`. Si la entrada es una carpeta, procesa los `.fna` que contiene. Si ya existe `resultados_<genoma>`, el script se detiene con un error. Cambia el nombre del archivo `.fna` o elige otra carpeta de salida.
 
 ## Salidas por genoma
 
@@ -29,7 +29,7 @@ resultados_MG1655/
 - `orf.tsv`: contig, inicio, fin, hebra, identificador, longitud e inicios alternativos.
 - `posibles_operones.tsv`: pares vecinos del mismo contig y hebra, separados por 4–75 pb; incluye grupo, ORF y distancia.
 - `orf.faa`: traducción de los ORF a proteínas.
-- `resumen.tsv`: número de contigs, ORF candidatos, posibles operones y tiempo.
+- `resumen.tsv`: número de contigs, ORF candidatos y posibles operones.
 
 El agrupamiento ordena las coordenadas con `sort` y compara posiciones consecutivas con AWK. Los ORF superpuestos no se agrupan. Proximidad y orientación solo identifican posibles operones; no confirman un promotor compartido ni transcripción conjunta.
 
