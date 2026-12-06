@@ -197,9 +197,9 @@ translate_orf() {
     protein="M${protein:1}"
   fi
   if [[ -n $protein ]]; then
-    printf '>%s\n' "$header" >> 01_orf/orf.faa
+    printf '>%s\n' "$header" >> 03_proteinas/orf.faa
     for ((position=0; position<${#protein}; position+=60)); do
-      printf '%s\n' "${protein:position:60}" >> 01_orf/orf.faa
+      printf '%s\n' "${protein:position:60}" >> 03_proteinas/orf.faa
     done
   fi
 }
