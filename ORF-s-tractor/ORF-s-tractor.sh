@@ -2,17 +2,17 @@
 # ORF-s-tractor: extracción de ORF, posibles operones y proteínas.
 
 echo 'ORF-s-tractor'
-read -e -p 'Ruta de un archivo .fna o carpeta con archivos .fna: ' input_path
-read -e -p 'Carpeta donde guardar los resultados: ' output
+read -e -p 'Ruta absoluta de un archivo .fna o carpeta con archivos .fna: ' input_path
+read -e -p 'Ruta absoluta de la carpeta donde guardar los resultados: ' output
 
 if [ -z "$input_path" ] || [ -z "$output" ]; then
   echo 'Debes indicar la entrada y la carpeta de salida.' >&2
   exit 1
 fi
-if [ "${input_path:0:2}" = "~/" ]; then input_path="$HOME/${input_path:2}"; fi
-if [ "${output:0:2}" = "~/" ]; then output="$HOME/${output:2}"; fi
-if [ "${input_path:0:1}" != "/" ]; then input_path="$PWD/$input_path"; fi
-if [ "${output:0:1}" != "/" ]; then output="$PWD/$output"; fi
+if [ "${input_path:0:1}" != "/" ] || [ "${output:0:1}" != "/" ]; then
+  echo 'Debes escribir ambas rutas completas, comenzando con /.' >&2
+  exit 1
+fi
 
 files=()
 if [ -f "$input_path" ]; then
@@ -40,11 +40,10 @@ for input in "${files[@]}"; do
   name=${input##*/}
   name=${name%.fna}
   run="$output/resultados_$name"
-  if [ -d "$run" ] || [ -f "$run" ]; then
-    echo "Ya existe la corrida '$run'. Seleccione otro nombre para el .fna o una carpeta de salida distinta." >&2
+  if ! mkdir "$run"; then
+    echo "No se pudo crear '$run'. Si ya existe, selecciona otro nombre o carpeta de salida." >&2
     exit 1
   fi
-  mkdir "$run"
   cd "$run"
 
 # ==============================
