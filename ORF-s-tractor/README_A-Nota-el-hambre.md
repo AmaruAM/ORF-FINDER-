@@ -1,6 +1,6 @@
 # A-Nota-el-hambre
 
-Prueba de búsqueda local para comparar las proteínas ORF de ORF-s-tractor contra el catálogo propio `marcadores.tsv`, con 79 proteínas de referencia asociadas con limitación nutricional en *Escherichia coli*. El script **no descarga ni consulta bases de datos generales**: construye una base BLAST local a partir de las secuencias del catálogo.
+Prueba de búsqueda local para comparar las proteínas ORF de ORF-s-tractor contra el catálogo propio `marcadores.tsv`, con 78 proteínas de referencia asociadas con limitación nutricional en *Escherichia coli*. El script **no descarga ni consulta bases de datos generales**: construye una base BLAST local a partir de las secuencias del catálogo.
 
 El catálogo reúne nueve sistemas relacionados con limitación nutricional. Es un panel de referencia, no una lista exhaustiva de todos los genes de starvation y no mide expresión. Un alineamiento indica similitud de secuencia; por sí solo no demuestra función ni actividad durante starvation.
 
