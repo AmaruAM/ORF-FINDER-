@@ -48,8 +48,13 @@ Los resultados se guardan dentro de la carpeta de corrida seleccionada:
 
 ```text
 A-Nota-el-hambre/
-├── resultados_MG1655/blastp.tsv
-└── resultados_W3110/blastp.tsv
+├── resultados_MG1655/
+│   ├── blastp.tsv
+│   └── resumen_78.tsv
+├── resultados_W3110/
+│   ├── blastp.tsv
+│   └── resumen_78.tsv
+└── comparacion_identidad.tsv
 ```
 
 Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` contiene los alineamientos de esa muestra, sin comentarios de BLAST. Cada `resumen_78.tsv` presenta los 78 genes del catálogo, el ORF con el mejor alineamiento, identidad porcentual, cobertura de referencia, E-value y estado (`hit` o `sin_hit`). `comparacion_identidad.tsv` pone en columnas la identidad frente a la referencia para cada gen y cada cepa; si un gen no tuvo alineamiento, muestra `sin_hit`. La comparación expresa similitud de cada cepa con la proteína de referencia, no una identidad directa entre los alelos de ambas cepas. Se requieren al menos dos muestras para crear esta tabla. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
