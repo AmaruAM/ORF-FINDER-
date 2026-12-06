@@ -8,7 +8,7 @@ ORF-s-tractor lee un ensamblaje bacteriano `.fna` o una carpeta que contenga var
 bash ORF-s-tractor.sh
 ```
 
-El script pide la ruta de entrada y dónde guardar los resultados. No copia ni mueve los archivos `.fna`. Si la entrada es una carpeta, procesa los `.fna` que contiene. Si ya existe `resultados_<genoma>`, el script se detiene con un error. Cambia el nombre del archivo `.fna` o elige otra carpeta de salida.
+El script pide rutas absolutas para la entrada y la carpeta de resultados; ambas deben comenzar con `/`. No copia ni mueve los archivos `.fna`. Si la entrada es una carpeta, procesa los `.fna` que contiene. Si no se puede crear `resultados_<genoma>` —por ejemplo, porque ya existe—, el script muestra un error y se detiene. Cambia el nombre del archivo `.fna` o elige otra carpeta de salida.
 
 ## Salidas por genoma
 
