@@ -4,12 +4,6 @@ set -euo pipefail
 export LC_ALL=C
 base=$(dirname -- "$(realpath -- "$0")")
 catalog="$base/catalogo/marcadores.tsv"
-if [[ ${1:-} == --help ]]; then
-  echo 'Uso: bash A-Nota-el-hambre.sh [carpeta_salida opción muestra.fna ...]'
-  echo 'Desde ORF-s-tractor: bash A-Nota-el-hambre.sh --orf carpeta_muestras carpeta_salida opción'
-  echo '1 coincidencias por sistema, 2 coincidencias y comparación de variantes, 0 salir.'
-  exit
-fi
 # -------------------- FASE 1. MENÚ Y VALIDACIÓN DE MUESTRAS --------------------
 # Recibe ensamblajes o carpetas ORF-s-tractor y comprueba que estén listas.
 batch=""
