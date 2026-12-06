@@ -1,78 +1,44 @@
 #!/usr/bin/env bash
 # ORF-s-tractor: extracción de ORF, posibles operones y proteínas.
-self=$(realpath -- "$0")
 
-if [[ ${1:-} == --sample ]]; then
-  shift
-  (($# == 2)) || { echo 'Uso interno incorrecto.' >&2; exit 2; }
-  input=$1
-  output=$2
-  [[ -f $input && -r $input && $input == *.fna ]] || { echo "Archivo .fna ilegible: $input" >&2; exit 1; }
+echo 'ORF-s-tractor'
+read -e -r -p 'Ruta de un archivo .fna o carpeta con archivos .fna: ' input_path
+read -e -r -p 'Carpeta donde guardar los resultados: ' output
+
+[[ -n $input_path && -n $output ]] || { echo 'Debes indicar la entrada y la carpeta de salida.' >&2; exit 1; }
+if [[ $input_path == "~/"* ]]; then input_path="$HOME/${input_path:2}"; fi
+if [[ $output == "~/"* ]]; then output="$HOME/${output:2}"; fi
+if [[ $input_path != /* ]]; then input_path="$PWD/$input_path"; fi
+if [[ $output != /* ]]; then output="$PWD/$output"; fi
+
+files=()
+if [[ -f $input_path ]]; then
+  [[ -r $input_path && $input_path == *.fna ]] || { echo 'El archivo debe ser legible y terminar en .fna.' >&2; exit 1; }
+  files=("$input_path")
+elif [[ -d $input_path ]]; then
+  for file in "$input_path"/*.fna; do
+    [[ -f $file && -r $file ]] && files+=("$file")
+  done
 else
-  (($# <= 2)) || { echo 'Indica una ruta de entrada y una carpeta de salida.' >&2; exit 2; }
-  input=${1:-}
-  if [[ -z $input ]]; then
-    echo 'ORF-s-tractor'
-    echo '1. Procesar un archivo .fna'
-    echo '2. Procesar una carpeta con archivos .fna'
-    echo 'Elige una opción:'
-    read -r input_type
-    if [[ $input_type == 1 ]]; then
-      echo 'Escribe la ruta del archivo .fna:'
-      read -e -r input
-    elif [[ $input_type == 2 ]]; then
-      echo 'Escribe la ruta de la carpeta con archivos .fna:'
-      read -e -r input
-    else
-      echo 'Opción inválida.' >&2
-      exit 2
-    fi
-  fi
-  if [[ $input == "~/"* ]]; then input="$HOME/${input:2}"; fi
-  shopt -s nullglob
-  if [[ -d $input ]]; then files=("$input"/*.fna); else files=("$input"); fi
-  (( ${#files[@]} )) || { echo 'No se encontraron archivos .fna en esa ruta.' >&2; exit 1; }
-  for file in "${files[@]}"; do
-    [[ -f $file && -r $file && $file == *.fna ]] || { echo "Archivo .fna ilegible: $file" >&2; exit 1; }
-  done
-  output=${2:-}
-  if [[ -z $output ]]; then
-    echo 'Escribe la carpeta donde guardar los resultados:'
-    read -e -r output
-  fi
-  [[ -n $output ]] || { echo 'Indica una carpeta de salida.' >&2; exit 1; }
-  if [[ $output == "~/"* ]]; then output="$HOME/${output:2}"; fi
-  mkdir -p -- "$output"
-  output=$(realpath -- "$output")
-  printf 'Muestras encontradas: %d\nCarpeta de salida: %s\n' "${#files[@]}" "$output"
-  for file in "${files[@]}"; do
-    bash "$self" --sample "$file" "$output"
-  done
-  printf '[OK] Análisis terminado para %d muestra(s).\n' "${#files[@]}"
-  exit
+  echo 'La ruta no es un archivo .fna ni una carpeta.' >&2
+  exit 1
 fi
+(( ${#files[@]} )) || { echo 'No se encontraron archivos .fna.' >&2; exit 1; }
+mkdir -p "$output"
+printf 'Muestras: %s\nResultados en: %s\n' "${#files[@]}" "$output"
 
-input=$(realpath -- "$input")
-mkdir -p -- "$output"
-output=$(realpath -- "$output")
-name=$(basename -- "$input")
-name=${name%.*}
-[[ -n $name && $name != .* && $name != *'|'* && $input != *$'\t'* && $input != *$'\n'* ]] || { echo 'Nombre de muestra inválido.' >&2; exit 2; }
-run="$output/$name"
-suffix=2
-while [[ -e $run ]]; do
-  run="$output/${name}_${suffix}"
-  suffix=$((suffix + 1))
-done
-mkdir -- "$run"
-complete=0
-trap 'if (( ! complete )); then rm -rf -- "$run"; fi' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-SECONDS=0
-cd -- "$run"
-
-
+for input in "${files[@]}"; do
+  name=${input##*/}
+  name=${name%.fna}
+  run="$output/resultados_$name"
+  suffix=2
+  while [[ -e $run ]]; do
+    run="$output/resultados_${name}_$suffix"
+    suffix=$((suffix + 1))
+  done
+  mkdir "$run"
+  cd "$run"
+  SECONDS=0
 # ==============================
 # FASE 1. EXTRACCIÓN DE ORF
 # Lee el FASTA y guarda secuencias, coordenadas y datos de cada ORF.
@@ -237,7 +203,8 @@ translate_orf() {
     done
   fi
 }
-printf '' > 01_orf/orf.faa
+mkdir 03_proteinas
+printf '' > 03_proteinas/orf.faa
 header=
 sequence=
 while read -r line; do
@@ -253,6 +220,8 @@ if [[ -n $header ]]; then translate_orf; fi
 printf 'tiempo_segundos\t%s\n' "$SECONDS" >> resumen.tsv
 cat resumen.tsv
 printf '\nResultados para %s: %s\n' "$(basename -- "$input")" "$run"
-printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 01_orf/orf.faa, 02_operones/posibles_operones.tsv y resumen.tsv\n'
+printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 02_operones/posibles_operones.tsv, 03_proteinas/orf.faa y resumen.tsv\n'
 printf '%s\n' "$input" > origen.txt
-complete=1
+  cd "$output"
+done
+printf '[OK] Análisis terminado para %s muestra(s).\n' "${#files[@]}"
