@@ -116,8 +116,6 @@ function finish(    f,copy,i) {
   for(i=1;i<=chunks;i++) {seq=seq chunk[i]; delete chunk[i]}
   seq=seq buffer; buffer=""; chunks=0
   if(!length(seq)) fail("Contig vacío: " contig)
-  copy=seq; global_gc+=gsub(/[GC]/,"",copy)
-  copy=seq; canonical+=gsub(/[ACGT]/,"",copy)
   for(f=0;f<3;f++) {scan("+",f); scan("-",f)}
 }
 BEGIN {
@@ -147,11 +145,17 @@ BEGIN {
 END {
   if(bad) exit 1
   finish()
-  if(!canonical) fail("Ensamblaje sin bases A/C/G/T.")
   print "contigs",ncontigs
   print "orf_candidatos",count+0
-  print "gc_ensamblaje_pct",sprintf("%.8f",100*global_gc/canonical)
 }' "$input" > resumen.tsv
+genome_bases=$(grep -v '^>' "$input" | grep -oi '[ACGT]' | wc -l)
+genome_gc_bases=$(grep -v '^>' "$input" | grep -oi '[GC]' | wc -l)
+if [[ $genome_bases -eq 0 ]]; then
+  echo 'Ensamblaje sin bases A/C/G/T.' >&2
+  exit 1
+fi
+genome_gc=$(awk -v gc="$genome_gc_bases" -v total="$genome_bases" 'BEGIN { print gc * 100 / total }')
+printf 'gc_ensamblaje_pct\t%s\n' "$genome_gc" >> resumen.tsv
 translate_orf() {
   protein=
   initial_codon=${sequence:0:3}
@@ -266,17 +270,11 @@ printf 'Posibles operones agrupados: %s\n' "$groups"
 # FASE 3. COMPOSICIÓN GC
 printf '[3/3] Comparando GC de cada ORF con el ensamblaje...\n'
 mkdir 03_gc
-genome_gc=$(grep '^gc_ensamblaje_pct' resumen.tsv | cut -f2)
 awk -F '\t' -v genome="$genome_gc" 'BEGIN {
   OFS="\t"; out="03_gc/gc.tsv"
   print "orf","longitud_pb","gc_pct","delta_pp" > out
 }
-NR>1 {
-  delta=$8-genome
-  print $5,$6,$8,sprintf("%.4f",delta) > out
-  if($6>=300) evaluables++
-}
-END {print "orf_gc_evaluables",evaluables+0}' 01_orf/orf.tsv >> resumen.tsv
+NR>1 {print $5,$6,$8,$8-genome > out}' 01_orf/orf.tsv
 printf 'tiempo_segundos\t%s\n' "$SECONDS" >> resumen.tsv
 cat resumen.tsv
 printf '\nResultados para %s: %s\n' "$(basename -- "$input")" "$run"
