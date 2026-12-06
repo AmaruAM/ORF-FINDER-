@@ -151,7 +151,7 @@ printf 'ORF candidatos: %s. ADN guardado.\n' "$(grep '^orf_candidatos' resumen.t
 # FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
 printf '[2/3] Agrupando ORF vecinos del mismo contig y hebra...\n'
 mkdir 02_operones
-tail -n +2 01_orf/orf.tsv | sort -t $'\t' -k1,1 -k4,4 -k2,2n -k3,3nr | awk -F '\t' '
+tail -n +2 01_orf/orf.tsv | sort -k1,1 -k4,4 -k2,2n -k3,3nr | awk -F '\t' '
 BEGIN {
   OFS="\t"
   print "grupo","contig","hebra","orf_1","orf_2","distancia_pb"
