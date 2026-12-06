@@ -29,11 +29,7 @@ if [ "${#nombres_muestra[@]}" -eq 0 ]; then
 fi
 printf 'Muestras encontradas: %s\n' "${#nombres_muestra[@]}"
 
-if [ "${#nombres_muestra[@]}" -ge 2 ]; then
-  choice=2
-else
-  choice=1
-fi
+
 
 carpeta_salida="$ruta_corrida/A-Nota-el-hambre"
 if [ -e "$carpeta_salida" ]; then
@@ -174,8 +170,11 @@ done < muestras.tsv
 rm -f -- coincidencias.tsv
 # -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
 # Compara el ADN de las proteínas asignadas entre pares de muestras.
-if [ "$choice" = "2" ]; then
-  printf 'Fase 4: comparación de variantes entre cepas\n'
+printf 'Fase 4: comparación de variantes entre cepas\n'
+if [ "${#nombres_muestra[@]}" -lt 2 ]; then
+  echo 'Error de comparación: se necesita una segunda muestra.'
+  echo 'Se conservaron los resultados de búsqueda y resumen.'
+else
   awk -F '\t' -v catfile="$catalog" '
   BEGIN{
     OFS="\t"; variants="variantes.tsv"
@@ -204,4 +203,4 @@ printf 'Fase 5: cierre y ubicación de resultados\n'
 rm -rf tmp
 printf 'Resultados guardados en: %s\n' "$run"
 printf '  por_cepa/CEPA/coincidencias.tsv\n  resumen.tsv\n  muestras.tsv\n'
-if [ "$choice" = "2" ]; then printf 'Archivo adicional: variantes.tsv\n'; fi
+if [ "${#nombres_muestra[@]}" -ge 2 ]; then printf 'Archivo adicional: variantes.tsv\n'; fi
