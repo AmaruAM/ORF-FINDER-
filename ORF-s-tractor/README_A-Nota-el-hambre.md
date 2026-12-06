@@ -6,13 +6,13 @@ El catálogo es un panel compacto de reguladores, componentes de captación y ef
 
 ## Ejecución
 
-Ejecuta A-Nota-el-hambre por separado después de ORF-s-tractor. Indica la carpeta de resultados de ORF y una carpeta nueva para guardar la anotación:
+Ejecuta A-Nota-el-hambre después de ORF-s-tractor:
 
 ```bash
-bash A-Nota-el-hambre.sh --orf /ruta/resultados_orf /ruta/resultados_starvation 1
+bash A-Nota-el-hambre.sh
 ```
 
-La opción `1` genera la tabla de coincidencias y el resumen. La opción `2` requiere al menos dos muestras y añade la comparación de variantes de ADN. La carpeta de salida debe ser nueva. El programa trabaja localmente sin conexión ni anotadores externos.
+Indica la ruta absoluta de la carpeta de resultados de una muestra o de la carpeta que contiene varias muestras, y luego una ruta absoluta nueva para la salida. La opción `1` genera las coincidencias y el resumen; la opción `2` añade la comparación de variantes y requiere al menos dos muestras. El script usa los archivos `orf.faa`, `orf.fna` y `orf.tsv` ya generados por ORF-s-tractor.
 
 El análisis lee la proteína de `orf.faa`, sus coordenadas e inicios alternativos de `orf.tsv` y el ADN de `orf.fna` para calcular identidad nucleotídica y comparar alelos. Los tres archivos deben proceder de la misma muestra.
 
