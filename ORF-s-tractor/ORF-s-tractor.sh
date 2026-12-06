@@ -152,32 +152,60 @@ END {
   print "orf_candidatos",count+0
   print "gc_ensamblaje_pct",sprintf("%.8f",100*global_gc/canonical)
 }' "$input" > resumen.tsv
-awk '
-BEGIN {
-  bases="TCAG"; amino="FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
-  n=0
-  for(i=1;i<=4;i++) for(j=1;j<=4;j++) for(k=1;k<=4;k++) code[substr(bases,i,1) substr(bases,j,1) substr(bases,k,1)]=substr(amino,++n,1)
-  print "" > "01_orf/orf.faa"
+translate_orf() {
+  protein=
+  initial_codon=${sequence:0:3}
+  sequence_length=${#sequence}
+  for ((position=0; position+2<sequence_length; position+=3)); do
+    codon=${sequence:position:3}
+    if [[ $codon == TTT || $codon == TTC ]]; then amino=F
+    elif [[ $codon == TTA || $codon == TTG || $codon == CTT || $codon == CTC || $codon == CTA || $codon == CTG ]]; then amino=L
+    elif [[ $codon == TCT || $codon == TCC || $codon == TCA || $codon == TCG || $codon == AGT || $codon == AGC ]]; then amino=S
+    elif [[ $codon == TAT || $codon == TAC ]]; then amino=Y
+    elif [[ $codon == TAA || $codon == TAG || $codon == TGA ]]; then break
+    elif [[ $codon == TGT || $codon == TGC ]]; then amino=C
+    elif [[ $codon == TGG ]]; then amino=W
+    elif [[ $codon == CCT || $codon == CCC || $codon == CCA || $codon == CCG ]]; then amino=P
+    elif [[ $codon == CAT || $codon == CAC ]]; then amino=H
+    elif [[ $codon == CAA || $codon == CAG ]]; then amino=Q
+    elif [[ $codon == CGT || $codon == CGC || $codon == CGA || $codon == CGG || $codon == AGA || $codon == AGG ]]; then amino=R
+    elif [[ $codon == ATT || $codon == ATC || $codon == ATA ]]; then amino=I
+    elif [[ $codon == ATG ]]; then amino=M
+    elif [[ $codon == ACT || $codon == ACC || $codon == ACA || $codon == ACG ]]; then amino=T
+    elif [[ $codon == AAT || $codon == AAC ]]; then amino=N
+    elif [[ $codon == AAA || $codon == AAG ]]; then amino=K
+    elif [[ $codon == GTT || $codon == GTC || $codon == GTA || $codon == GTG ]]; then amino=V
+    elif [[ $codon == GCT || $codon == GCC || $codon == GCA || $codon == GCG ]]; then amino=A
+    elif [[ $codon == GAT || $codon == GAC ]]; then amino=D
+    elif [[ $codon == GAA || $codon == GAG ]]; then amino=E
+    elif [[ $codon == GGT || $codon == GGC || $codon == GGA || $codon == GGG ]]; then amino=G
+    else break
+    fi
+    protein=$protein$amino
+  done
+  if [[ $initial_codon == ATG || $initial_codon == GTG || $initial_codon == TTG ]]; then
+    protein="M${protein:1}"
+  fi
+  if [[ -n $protein ]]; then
+    printf '>%s\n' "$header" >> 01_orf/orf.faa
+    for ((position=0; position<${#protein}; position+=60)); do
+      printf '%s\n' "${protein:position:60}" >> 01_orf/orf.faa
+    done
+  fi
 }
-/^>/ {
-  if(header!="") emit()
-  header=substr($0,2); sequence=""; next
-}
-{gsub(/[[:space:]]/,""); sequence=sequence toupper($0)}
-function emit(  i,codon,protein) {
-  protein=""
-  for(i=1;i+2<=length(sequence);i+=3){
-    codon=substr(sequence,i,3)
-    if(!(codon in code) || code[codon]=="*") break
-    protein=protein code[codon]
-  }
-  if(length(protein)){
-    if(substr(sequence,1,3)=="ATG" || substr(sequence,1,3)=="GTG" || substr(sequence,1,3)=="TTG") protein="M" substr(protein,2)
-    print ">" header >> "01_orf/orf.faa"
-    for(i=1;i<=length(protein);i+=60) print substr(protein,i,60) >> "01_orf/orf.faa"
-  }
-}
-END{if(header!="") emit()}' 01_orf/orf.fnaprintf '[2/3] ORF candidatos: %s. Se guardaron secuencias de ADN y proteína.\n' "$(grep '^orf_candidatos' resumen.tsv | cut -f2)"
+printf '' > 01_orf/orf.faa
+header=
+sequence=
+while read -r line; do
+  if [[ ${line:0:1} == '>' ]]; then
+    if [[ -n $header ]]; then translate_orf; fi
+    header=${line:1}
+    sequence=
+  else
+    sequence=$sequence$line
+  fi
+done < 01_orf/orf.fna
+if [[ -n $header ]]; then translate_orf; fi
 # FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
 printf '[2/3] Agrupando ORF vecinos del mismo contig y hebra...\n'
 mkdir 02_operones
