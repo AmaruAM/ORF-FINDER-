@@ -29,21 +29,10 @@ if [ "${#nombres_muestra[@]}" -eq 0 ]; then
 fi
 printf 'Muestras encontradas: %s\n' "${#nombres_muestra[@]}"
 
-echo 'A-Nota-el-hambre'
-echo '1. Buscar coincidencias por sistema'
-echo '2. Buscar coincidencias y comparar variantes'
-echo '0. Salir'
-read -r -p 'Elige una opción: ' choice
-
-if [ "$choice" = "0" ]; then
-  exit 0
-elif [ "$choice" != "1" ] && [ "$choice" != "2" ]; then
-  echo 'Opción inválida.'
-  exit 1
-fi
-if [ "$choice" = "2" ] && [ "${#nombres_muestra[@]}" -lt 2 ]; then
-  echo 'Para comparar variantes se necesitan al menos dos muestras.'
-  exit 1
+if [ "${#nombres_muestra[@]}" -ge 2 ]; then
+  choice=2
+else
+  choice=1
 fi
 
 carpeta_salida="$ruta_corrida/A-Nota-el-hambre"
