@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ORF-s-tractor: predicción de ORF bacterianos y composición genómica.
+# ORF-s-tractor: extracción de ORF, posibles operones y proteínas.
 self=$(realpath -- "$0")
 
 if [[ ${1:-} == --sample ]]; then
@@ -80,7 +80,7 @@ function revcomp(s,    i,t) {
   for(i=length(s);i>0;i--) t=t comp[substr(s,i,1)]
   return t
 }
-function scan(strand,frame,    p,step,c,first,nalt,alts,j,a,b,nt,gc,len,anchor,id) {
+function scan(strand,frame,    p,step,c,first,nalt,alts,j,a,b,nt,len,anchor,id) {
   step=(strand=="+" ? 3 : -3)
   for(p=(step>0 ? 1+frame : length(seq)-2-frame); p>=1 && p+2<=length(seq); p+=step) {
     c=substr(seq,p,3)
@@ -104,8 +104,7 @@ function scan(strand,frame,    p,step,c,first,nalt,alts,j,a,b,nt,gc,len,anchor,i
       id=sprintf("ORF_%07d",++count)
       print ">" id " " contig ":" a "-" b "(" strand ")" > fasta
       for(j=1;j<=len;j+=80) print substr(nt,j,80) > fasta
-      gc=gsub(/[GC]/,"",nt)
-      print contig,a,b,strand,id,len,(alts?alts:"."),sprintf("%.8f",100*gc/len) > rows
+      print contig,a,b,strand,id,len,(alts?alts:".") > rows
     }
     first=0; nalt=0
   }
@@ -121,7 +120,7 @@ function finish(    f,copy,i) {
 BEGIN {
   OFS="\t"; rows="01_orf/orf.tsv"; fasta="01_orf/orf.fna"
   printf "" > fasta
-  print "contig","inicio","fin","hebra","id","longitud_pb","inicios_alt_5p","gc_pct" > rows
+  print "contig","inicio","fin","hebra","id","longitud_pb","inicios_alt_5p" > rows
   comp["A"]="T";comp["C"]="G";comp["G"]="C";comp["T"]="A"
   for(i in comp) for(j in comp) for(k in comp) reversecodon[i j k]=comp[k] comp[j] comp[i]
   split("ATG GTG TTG",list," ")
@@ -148,22 +147,37 @@ END {
   print "contigs",ncontigs
   print "orf_candidatos",count+0
 }' "$input" > resumen.tsv
-genome_bases=$(grep -v '^>' "$input" | grep -oi '[ACGT]' | wc -l)
-genome_gc_bases=$(grep -v '^>' "$input" | grep -oi '[GC]' | wc -l)
-if [[ $genome_bases -eq 0 ]]; then
-  echo 'Ensamblaje sin bases A/C/G/T.' >&2
-  exit 1
-fi
-genome_gc=$(awk -v gc="$genome_gc_bases" -v total="$genome_bases" 'BEGIN { print gc * 100 / total }')
-printf 'gc_ensamblaje_pct\t%s\n' "$genome_gc" >> resumen.tsv
-# FASE 2. COMPOSICIÓN GC
-printf '[2/3] Comparando GC de cada ORF con el ensamblaje...\n'
-mkdir 02_gc
-awk -F '\t' -v genome="$genome_gc" 'BEGIN {
-  OFS="\t"; out="03_gc/gc.tsv"
-  print "orf","longitud_pb","gc_pct","delta_pp" > out
+printf 'ORF candidatos: %s. ADN guardado.\n' "$(grep '^orf_candidatos' resumen.tsv | cut -f2)"
+# FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
+printf '[2/3] Agrupando ORF vecinos del mismo contig y hebra...\n'
+mkdir 02_operones
+tail -n +2 01_orf/orf.tsv | sort -t $'\t' -k1,1 -k4,4 -k2,2n -k3,3nr | awk -F '\t' '
+BEGIN {
+  OFS="\t"
+  print "grupo","contig","hebra","orf_1","orf_2","distancia_pb"
 }
-NR>1 {print $5,$6,$8,$8-genome > out}' 01_orf/orf.tsv
+NR==1 {
+  anterior_contig=$1; anterior_hebra=$4; anterior_fin=$3; anterior_orf=$5
+}
+NR>1 {
+  if($1!=anterior_contig || $4!=anterior_hebra) {
+    en_grupo=0
+    anterior_contig=$1; anterior_hebra=$4; anterior_fin=$3; anterior_orf=$5
+  } else if($2>anterior_fin) {
+    distancia=$2-anterior_fin-1
+    if(distancia>=4 && distancia<=75) {
+      if(!en_grupo) grupo++
+      print grupo,anterior_contig,anterior_hebra,anterior_orf,$5,distancia
+      en_grupo=1
+    } else {
+      en_grupo=0
+    }
+    anterior_fin=$3; anterior_orf=$5
+  }
+}' > 02_operones/posibles_operones.tsv
+operones=$(awk -F '\t' 'NR>1 && $1!=anterior {n++; anterior=$1} END {print n+0}' 02_operones/posibles_operones.tsv)
+printf 'posibles_operones\t%s\n' "$operones" >> resumen.tsv
+printf 'Posibles operones: %s\n' "$operones"
 # FASE 3. TRADUCCIÓN A PROTEÍNA
 printf '[3/3] Traduciendo ORF a proteína...\n'
 translate_orf() {
@@ -223,6 +237,6 @@ if [[ -n $header ]]; then translate_orf; fi
 printf 'tiempo_segundos\t%s\n' "$SECONDS" >> resumen.tsv
 cat resumen.tsv
 printf '\nResultados para %s: %s\n' "$(basename -- "$input")" "$run"
-printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 01_orf/orf.faa, 02_gc/gc.tsv y resumen.tsv\n'
+printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 01_orf/orf.faa, 02_operones/posibles_operones.tsv y resumen.tsv\n'
 printf '%s\n' "$input" > origen.txt
 complete=1
