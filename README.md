@@ -9,4 +9,4 @@ cd ORF-s-tractor
 ./ORF-s-tractor.sh
 ```
 
-ORF-s-tractor predice ORF, calcula la composición GC y traduce las secuencias a proteínas. A-Nota-el-hambre compara las proteínas de cada cepa con un catálogo local y guarda los resultados por cepa. Consulta `ORF-s-tractor/README_ORF-s-tractor.md` y `ORF-s-tractor/README_A-Nota-el-hambre.md` para ver parámetros, interpretación de tablas y referencias.
+ORF-s-tractor extrae ORF, agrupa ORF vecinos como posibles operones y traduce sus secuencias a proteínas. A-Nota-el-hambre compara esas proteínas con su catálogo local. Consulta los README dentro de `ORF-s-tractor/` para parámetros, salidas y referencias.
