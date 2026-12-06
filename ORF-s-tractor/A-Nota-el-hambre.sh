@@ -103,7 +103,7 @@ for i in "${!nombres_muestra[@]}"; do
   done < <(sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast")
 
   printf 'gen\tsistema\torf\tidentidad_pct\tcobertura_referencia_pct\tevalue\testado\n' > "$archivo_resumen"
-  read -r encabezado_catalogo
+  read -r encabezado_catalogo < "$catalogo"
   while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
     clave="$muestra|$gen"
     if [ -n "${mejor_orf[$clave]+x}" ]; then
@@ -138,7 +138,7 @@ archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
   done
   printf '\n'
 
-  read -r encabezado_catalogo
+  read -r encabezado_catalogo < "$catalogo"
   while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
     printf '%s\t%s' "$gen" "$sistema"
     for muestra in "${nombres_muestra[@]}"; do
