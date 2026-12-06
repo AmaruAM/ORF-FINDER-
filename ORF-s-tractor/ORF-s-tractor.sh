@@ -71,7 +71,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 SECONDS=0
 cd -- "$run"
-# FASE 1. IDENTIFICACIÓN Y EXTRACCIÓN DE ORF
+
+
+# ==============================
+# FASE 1. EXTRACCIÓN DE ORF
+# Lee el FASTA y guarda secuencias, coordenadas y datos de cada ORF.
+# ==============================
+
 mkdir 01_orf
 printf '[1/3] Buscando ORF en %s...\n' "$(basename -- "$input")"
 awk '
@@ -148,7 +154,12 @@ END {
   print "orf_candidatos",count+0
 }' "$input" > resumen.tsv
 printf 'ORF candidatos: %s. ADN guardado.\n' "$(grep '^orf_candidatos' resumen.tsv | cut -f2)"
+
+# ==============================
 # FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
+# Ordena los ORF y agrupa vecinos del mismo contig y hebra separados por 4–75 pb.
+# ==============================
+
 printf '[2/3] Agrupando ORF vecinos del mismo contig y hebra...\n'
 mkdir 02_operones
 tail -n +2 01_orf/orf.tsv | sort -k1,1 -k4,4 -k2,2n -k3,3nr | awk -F '\t' '
@@ -178,7 +189,12 @@ NR>1 {
 operones=$(awk -F '\t' 'NR>1 && $1!=anterior {n++; anterior=$1} END {print n+0}' 02_operones/posibles_operones.tsv)
 printf 'posibles_operones\t%s\n' "$operones" >> resumen.tsv
 printf 'Posibles operones: %s\n' "$operones"
-# FASE 3. TRADUCCIÓN A PROTEÍNA
+
+# ==============================
+# FASE 3. TRADUCCIÓN A PROTEÍNAS
+# Lee el ADN de cada ORF y guarda su secuencia de aminoácidos.
+# ==============================
+
 printf '[3/3] Traduciendo ORF a proteína...\n'
 translate_orf() {
   protein=
