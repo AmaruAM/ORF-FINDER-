@@ -59,33 +59,110 @@ trap 'rm -rf "$carpeta_temporal"' EXIT
 awk -F '\t' 'NR>1 {print ">" $1; print $4}' "$catalogo" > "$carpeta_temporal/referencias.faa"
 makeblastdb -in "$carpeta_temporal/referencias.faa" -dbtype prot -out "$carpeta_temporal/marcadores"
 
+# Los arreglos guardan el mejor alineamiento encontrado para cada gen y muestra.
+declare -A mejor_orf mejor_identidad mejor_cobertura mejor_evalue
+
 # ==============================
-# FASE 3. BÚSQUEDA BLASTP POR MUESTRA
-# Compara cada ORF traducido contra la misma base local y guarda el resultado crudo.
+# FASE 3. BÚSQUEDA Y RESUMEN POR MUESTRA
+# Ejecuta BLASTP, elige un alineamiento por gen y completa los 78 genes del catálogo.
 # ==============================
 
-printf 'Fase 3: búsqueda BLASTP por muestra\n'
+printf 'Fase 3: búsqueda BLASTP y resumen por muestra\n'
 for i in "${!nombres_muestra[@]}"; do
   muestra=${nombres_muestra[i]}
+  archivo_blast="$carpeta_salida/$muestra/blastp.tsv"
+  archivo_resumen="$carpeta_salida/$muestra/resumen_78.tsv"
   mkdir "$carpeta_salida/$muestra"
   printf 'Comparando muestra: %s\n' "$muestra"
+
   blastp \
     -query "${rutas_orf[i]}/orf.faa" \
     -db "$carpeta_temporal/marcadores" \
     -evalue 1e-5 \
     -max_target_seqs 78 \
     -outfmt '6 qseqid sseqid pident sstart send slen evalue' \
-    -out "$carpeta_salida/$muestra/blastp.tsv"
+    -out "$archivo_blast"
+
+  # Ordena cada gen por menor E-value y luego mayor identidad.
+  # El primer alineamiento de cada gen queda como su candidato más prometedor.
+  while IFS=$'\t' read -r orf gen identidad inicio_ref fin_ref largo_ref evalue; do
+    clave="$muestra|$gen"
+    if [ -z "${mejor_orf[$clave]+x}" ] && [ "$largo_ref" -gt 0 ]; then
+      if [ "$fin_ref" -ge "$inicio_ref" ]; then
+        aa_alineados=$((fin_ref - inicio_ref + 1))
+      else
+        aa_alineados=$((inicio_ref - fin_ref + 1))
+      fi
+      cobertura_num=$(((aa_alineados * 10000 + largo_ref / 2) / largo_ref))
+      cobertura=$(printf '%d.%02d' "$((cobertura_num / 100))" "$((cobertura_num % 100))")
+      mejor_orf[$clave]=$orf
+      mejor_identidad[$clave]=$identidad
+      mejor_cobertura[$clave]=$cobertura
+      mejor_evalue[$clave]=$evalue
+    fi
+  done < <(sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast")
+
+  printf 'gen\tsistema\torf\tidentidad_pct\tcobertura_referencia_pct\tevalue\testado\n' > "$archivo_resumen"
+  read -r encabezado_catalogo
+  while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
+    clave="$muestra|$gen"
+    if [ -n "${mejor_orf[$clave]+x}" ]; then
+      printf '%s\t%s\t%s\t%s\t%s\t%s\thit\n' \
+        "$gen" "$sistema" "${mejor_orf[$clave]}" "${mejor_identidad[$clave]}" \
+        "${mejor_cobertura[$clave]}" "${mejor_evalue[$clave]}" >> "$archivo_resumen"
+    else
+      printf '%s\t%s\tsin_hit\tNA\tNA\tNA\tsin_hit\n' \
+        "$gen" "$sistema" >> "$archivo_resumen"
+    fi
+  done < "$catalogo"
 done
 
 # ==============================
-# FASE 4. UBICACIÓN DEL RESULTADO
-# Indica las tablas crudas que se revisarán antes de definir filtros.
+# FASE 4. COMPARACIÓN DE IDENTIDAD ENTRE MUESTRAS
+# Reúne en una sola tabla la identidad de cada gen frente a la referencia en cada cepa.
 # ==============================
 
-printf 'Fase 4: resultados guardados\n'
+printf 'Fase 4: comparación de identidad entre muestras\n'
+if [ "${#nombres_muestra[@]}" -lt 2 ]; then
+  echo 'Error de comparación: se necesitan al menos dos muestras.'
+  echo "Los resultados disponibles se conservaron en: $carpeta_salida"
+  exit 1
+fi
+
+archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
+{
+  printf 'gen\tsistema'
+  for muestra in "${nombres_muestra[@]}"; do
+    nombre_cepa=${muestra#resultados_}
+    printf '\t%s_identidad_pct' "$nombre_cepa"
+  done
+  printf '\n'
+
+  read -r encabezado_catalogo
+  while IFS=$'\t' read -r gen sistema refseq secuencia evidencia cds; do
+    printf '%s\t%s' "$gen" "$sistema"
+    for muestra in "${nombres_muestra[@]}"; do
+      clave="$muestra|$gen"
+      if [ -n "${mejor_identidad[$clave]+x}" ]; then
+        printf '\t%s' "${mejor_identidad[$clave]}"
+      else
+        printf '\tsin_hit'
+      fi
+    done
+    printf '\n'
+  done < "$catalogo"
+} > "$archivo_comparacion"
+
+# ==============================
+# FASE 5. UBICACIÓN DE RESULTADOS
+# Muestra las tablas que se generaron.
+# ==============================
+
+printf 'Fase 5: resultados guardados\n'
 printf 'Carpeta: %s\n' "$carpeta_salida"
 for muestra in "${nombres_muestra[@]}"; do
   printf '  %s/blastp.tsv\n' "$muestra"
+  printf '  %s/resumen_78.tsv\n' "$muestra"
 done
-printf 'Cada blastp.tsv contiene solo alineamientos; los ORF sin hit no generan filas.\n'
+printf '  comparacion_identidad.tsv\n'
+printf 'La comparación reporta identidad de cada cepa frente al catálogo de referencia.\n'
