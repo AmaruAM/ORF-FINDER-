@@ -6,7 +6,7 @@ catalog="$base/catalogo/marcadores.tsv"
 # -------------------- FASE 1. ENTRADA Y VALIDACIÓN DE MUESTRAS --------------------
 # Lee las salidas generadas previamente por ORF-s-tractor.
 
-printf 'Fase 1: entrada y validación de muestras\\n'
+printf 'Fase 1: entrada y validación de muestras\n'
 read -e -p 'Ruta absoluta de una muestra o carpeta con varias muestras: ' ruta_orf
 read -e -p 'Ruta absoluta de la carpeta nueva para guardar resultados: ' carpeta_salida
 
@@ -82,21 +82,21 @@ if ! mkdir -p "$carpeta_salida"; then
   exit 1
 fi
 run=$(realpath -- "$carpeta_salida")
-printf 'Muestras encontradas: %s\\n' "${#samples[@]}"
+printf 'Muestras encontradas: %s\n' "${#samples[@]}"
 
 # -------------------- FASE 2. BÚSQUEDA DE PROTEÍNAS DE STARVATION --------------------
 # Compara las proteínas de orf.faa con el catálogo y calcula identidad y cobertura.
-printf 'Fase 2: búsqueda de proteínas de starvation\\n'
+printf 'Fase 2: búsqueda de proteínas de starvation\n'
 cd "$run"
 mkdir tmp
 printf 'id\tarchivo\n' > muestras.tsv
 printf 'muestra\tsistema\tproteina\taccesion_referencia\torf\tcontig\tinicio\tfin\thebra\tinicio_usado\tidentidad_aa_pct\tcobertura_referencia_pct\tcobertura_orf_pct\tidentidad_adn_pct\taa_comparados\testado\n' > coincidencias.tsv
 touch tmp/alelos.tsv
-printf 'Proteínas de referencia en el catálogo: %s\\n' "$(awk 'END{print NR-1}' "$catalog")"
+printf 'Proteínas de referencia en el catálogo: %s\n' "$(awk 'END{print NR-1}' "$catalog")"
 for i in "${!samples[@]}"; do
   sample=${labels[i]}
   printf '%s\t%s\n' "$sample" "${samples[i]}" >> muestras.tsv
-  printf '  Comparando muestra: %s\\n' "$sample"
+  printf '  Comparando muestra: %s\n' "$sample"
   dir=${dirs[i]}
   awk -F '\t' -v sample="$sample" -v refs="$catalog" -v coords="$dir/orf.tsv" '
   BEGIN{
@@ -125,7 +125,7 @@ for i in "${!samples[@]}"; do
     if(qcov<30 || rcov<30) return
     h=0
     for(j=0;j<len;j++){
-      c=(q0+j==first?"M":substr(peptide,q0+j,1))
+      c=substr(peptide,q0+j,1)
       if(c==substr(ref,r0+j,1)) h++
     }
     pid=100*h/len
@@ -134,7 +134,7 @@ for i in "${!samples[@]}"; do
     score=2*h-len
     if(tier>level[g] || (tier==level[g] && score>points[g])){
       level[g]=tier;points[g]=score;ident[g]=pid;covQ[g]=qcov;covR[g]=rcov
-      startAA[g]=first;span[g]=len;queryBegin[g]=q0;refBegin[g]=r0
+      span[g]=len;queryBegin[g]=q0;refBegin[g]=r0
     }
   }
   function process(    j,k,p,word,key,g,nq,delta,i,winner,strong,nt,a,b,kind,sets,total,dnaMatches,qnt,rnt,basesCompared,status){
@@ -185,7 +185,7 @@ for i in "${!samples[@]}"; do
 done
 # -------------------- FASE 3. RESULTADOS POR CEPA --------------------
 # Resume las asignaciones y separa las coincidencias en carpetas por muestra.
-printf 'Fase 3: resumen y tablas por cepa\\n'
+printf 'Fase 3: resumen y tablas por cepa\n'
 { head -n 1 coincidencias.tsv; tail -n +2 coincidencias.tsv | sort -t $'\\t' -k2,2 -k1,1 -k3,3; } > tmp/coincidencias_todas.tsv
 awk -F '\t' -v total="$(awk 'END{print NR-1}' "$catalog")" '
 BEGIN{OFS="\t"; print "muestra","proteinas_asignadas","proteinas_en_catalogo","asignadas_pct","candidatos_revision"}
@@ -209,7 +209,7 @@ rm -f -- coincidencias.tsv
 # -------------------- FASE 4. COMPARACIÓN ENTRE PARES DE CEPAS --------------------
 # Compara el ADN de las proteínas asignadas entre pares de muestras.
 if [ "$choice" = "2" ]; then
-  printf 'Fase 4: comparación de variantes entre cepas\\n'
+  printf 'Fase 4: comparación de variantes entre cepas\n'
   awk -F '\t' -v catfile="$catalog" '
   BEGIN{
     OFS="\t"; variants="variantes.tsv"
@@ -234,8 +234,8 @@ if [ "$choice" = "2" ]; then
 fi
 # -------------------- FASE 5. CIERRE Y UBICACIÓN DE RESULTADOS --------------------
 # Informa el tiempo de ejecución y la carpeta de salida.
-printf 'Fase 5: cierre y ubicación de resultados\\n'
+printf 'Fase 5: cierre y ubicación de resultados\n'
 rm -rf tmp
-printf 'Resultados guardados en: %s\\n' "$run"
+printf 'Resultados guardados en: %s\n' "$run"
 printf '  por_cepa/CEPA/coincidencias.tsv\n  resumen.tsv\n  muestras.tsv\n'
-if [ "$choice" = "2" ]; then printf 'Archivo adicional: variantes.tsv\\n'; fi
+if [ "$choice" = "2" ]; then printf 'Archivo adicional: variantes.tsv\n'; fi
