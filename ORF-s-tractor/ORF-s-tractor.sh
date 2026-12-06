@@ -34,7 +34,7 @@ if [ "${#files[@]}" -eq 0 ]; then
   exit 1
 fi
 mkdir -p "$output"
-printf 'Muestras: %s\nResultados en: %s\n' "${#files[@]}" "$output"
+
 
 for input in "${files[@]}"; do
   name=${input##*/}
@@ -52,7 +52,7 @@ for input in "${files[@]}"; do
 # ==============================
 
 mkdir 01_orf
-printf '[1/3] Buscando ORF en %s...\n' "$(basename -- "$input")"
+printf 'Fase 1: extracción de ORF\n'
 
 header_count=$(grep -c '^>' "$input")
 if [ "$header_count" -ne 1 ]; then
@@ -132,14 +132,14 @@ done
 rm candidatos_tmp.tsv
 
 printf 'contigs\t1\norf_candidatos\t%s\n' "$orf_count" > resumen.tsv
-printf 'ORF candidatos: %s. ADN guardado.\n' "$orf_count"
+
 
 # ==============================
 # FASE 2. AGRUPACIÓN DE POSIBLES OPERONES
 # Ordena los ORF y agrupa vecinos del mismo contig y hebra separados por 4–75 pb.
 # ==============================
 
-printf '[2/3] Agrupando ORF vecinos del mismo contig y hebra...\n'
+printf 'Fase 2: agrupación de posibles operones\n'
 mkdir 02_operones
 tail -n +2 01_orf/orf.tsv | sort -k1,1 -k4,4 -k2,2n -k3,3nr | awk -F '\t' '
 BEGIN {
@@ -167,14 +167,14 @@ NR>1 {
 }' > 02_operones/posibles_operones.tsv
 operones=$(awk -F '\t' 'NR>1 && $1!=anterior {n++; anterior=$1} END {print n+0}' 02_operones/posibles_operones.tsv)
 printf 'posibles_operones\t%s\n' "$operones" >> resumen.tsv
-printf 'Posibles operones: %s\n' "$operones"
+
 
 # ==============================
 # FASE 3. TRADUCCIÓN A PROTEÍNAS
 # Lee el ADN de cada ORF y guarda su secuencia de aminoácidos.
 # ==============================
 
-printf '[3/3] Traduciendo ORF a proteína...\n'
+printf 'Fase 3: traducción a proteínas\n'
 translate_orf() {
   protein=
   initial_codon=${sequence:0:3}
@@ -230,10 +230,8 @@ while read line; do
   fi
 done < 01_orf/orf.fna
 if [[ -n $header ]]; then translate_orf; fi
-cat resumen.tsv
-printf '\nResultados para %s: %s\n' "$(basename -- "$input")" "$run"
-printf 'Archivos: 01_orf/orf.tsv, 01_orf/orf.fna, 02_operones/posibles_operones.tsv, 03_proteinas/orf.faa y resumen.tsv\n'
+
 printf '%s\n' "$input" > origen.txt
   cd "$output"
 done
-printf '[OK] Análisis terminado para %s muestra(s).\n' "${#files[@]}"
+
