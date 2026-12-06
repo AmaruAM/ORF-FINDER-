@@ -150,35 +150,35 @@ traducir_orf() {
   longitud_secuencia_orf=${#secuencia_orf}
   for ((posicion=0; posicion+2<longitud_secuencia_orf; posicion+=3)); do
     codon=${secuencia_orf:posicion:3}
-    if [[ $codon == TTT || $codon == TTC ]]; then aminoacido=F
-    elif [[ $codon == TTA || $codon == TTG || $codon == CTT || $codon == CTC || $codon == CTA || $codon == CTG ]]; then aminoacido=L
-    elif [[ $codon == TCT || $codon == TCC || $codon == TCA || $codon == TCG || $codon == AGT || $codon == AGC ]]; then aminoacido=S
-    elif [[ $codon == TAT || $codon == TAC ]]; then aminoacido=Y
-    elif [[ $codon == TAA || $codon == TAG || $codon == TGA ]]; then break
-    elif [[ $codon == TGT || $codon == TGC ]]; then aminoacido=C
-    elif [[ $codon == TGG ]]; then aminoacido=W
-    elif [[ $codon == CCT || $codon == CCC || $codon == CCA || $codon == CCG ]]; then aminoacido=P
-    elif [[ $codon == CAT || $codon == CAC ]]; then aminoacido=H
-    elif [[ $codon == CAA || $codon == CAG ]]; then aminoacido=Q
-    elif [[ $codon == CGT || $codon == CGC || $codon == CGA || $codon == CGG || $codon == AGA || $codon == AGG ]]; then aminoacido=R
-    elif [[ $codon == ATT || $codon == ATC || $codon == ATA ]]; then aminoacido=I
-    elif [[ $codon == ATG ]]; then aminoacido=M
-    elif [[ $codon == ACT || $codon == ACC || $codon == ACA || $codon == ACG ]]; then aminoacido=T
-    elif [[ $codon == AAT || $codon == AAC ]]; then aminoacido=N
-    elif [[ $codon == AAA || $codon == AAG ]]; then aminoacido=K
-    elif [[ $codon == GTT || $codon == GTC || $codon == GTA || $codon == GTG ]]; then aminoacido=V
-    elif [[ $codon == GCT || $codon == GCC || $codon == GCA || $codon == GCG ]]; then aminoacido=A
-    elif [[ $codon == GAT || $codon == GAC ]]; then aminoacido=D
-    elif [[ $codon == GAA || $codon == GAG ]]; then aminoacido=E
-    elif [[ $codon == GGT || $codon == GGC || $codon == GGA || $codon == GGG ]]; then aminoacido=G
+    if [ "$codon" = TTT ] || [ "$codon" = TTC ]; then aminoacido=F
+    elif [ "$codon" = TTA ] || [ "$codon" = TTG ] || [ "$codon" = CTT ] || [ "$codon" = CTC ] || [ "$codon" = CTA ] || [ "$codon" = CTG ]; then aminoacido=L
+    elif [ "$codon" = TCT ] || [ "$codon" = TCC ] || [ "$codon" = TCA ] || [ "$codon" = TCG ] || [ "$codon" = AGT ] || [ "$codon" = AGC ]; then aminoacido=S
+    elif [ "$codon" = TAT ] || [ "$codon" = TAC ]; then aminoacido=Y
+    elif [ "$codon" = TAA ] || [ "$codon" = TAG ] || [ "$codon" = TGA ]; then break
+    elif [ "$codon" = TGT ] || [ "$codon" = TGC ]; then aminoacido=C
+    elif [ "$codon" = TGG ]; then aminoacido=W
+    elif [ "$codon" = CCT ] || [ "$codon" = CCC ] || [ "$codon" = CCA ] || [ "$codon" = CCG ]; then aminoacido=P
+    elif [ "$codon" = CAT ] || [ "$codon" = CAC ]; then aminoacido=H
+    elif [ "$codon" = CAA ] || [ "$codon" = CAG ]; then aminoacido=Q
+    elif [ "$codon" = CGT ] || [ "$codon" = CGC ] || [ "$codon" = CGA ] || [ "$codon" = CGG ] || [ "$codon" = AGA ] || [ "$codon" = AGG ]; then aminoacido=R
+    elif [ "$codon" = ATT ] || [ "$codon" = ATC ] || [ "$codon" = ATA ]; then aminoacido=I
+    elif [ "$codon" = ATG ]; then aminoacido=M
+    elif [ "$codon" = ACT ] || [ "$codon" = ACC ] || [ "$codon" = ACA ] || [ "$codon" = ACG ]; then aminoacido=T
+    elif [ "$codon" = AAT ] || [ "$codon" = AAC ]; then aminoacido=N
+    elif [ "$codon" = AAA ] || [ "$codon" = AAG ]; then aminoacido=K
+    elif [ "$codon" = GTT ] || [ "$codon" = GTC ] || [ "$codon" = GTA ] || [ "$codon" = GTG ]; then aminoacido=V
+    elif [ "$codon" = GCT ] || [ "$codon" = GCC ] || [ "$codon" = GCA ] || [ "$codon" = GCG ]; then aminoacido=A
+    elif [ "$codon" = GAT ] || [ "$codon" = GAC ]; then aminoacido=D
+    elif [ "$codon" = GAA ] || [ "$codon" = GAG ]; then aminoacido=E
+    elif [ "$codon" = GGT ] || [ "$codon" = GGC ] || [ "$codon" = GGA ] || [ "$codon" = GGG ]; then aminoacido=G
     else break
     fi
     secuencia_proteina=$secuencia_proteina$aminoacido
   done
-  if [[ $codon_inicial == ATG || $codon_inicial == GTG || $codon_inicial == TTG ]]; then
+  if [ "$codon_inicial" = ATG ] || [ "$codon_inicial" = GTG ] || [ "$codon_inicial" = TTG ]; then
     secuencia_proteina="M${secuencia_proteina:1}"
   fi
-  if [[ -n $secuencia_proteina ]]; then
+  if [ -n "$secuencia_proteina" ]; then
     printf '>%s\n' "$encabezado_orf" >> 01_orf/orf.faa
     for ((posicion=0; posicion<${#secuencia_proteina}; posicion+=60)); do
       printf '%s\n' "${secuencia_proteina:posicion:60}" >> 01_orf/orf.faa
@@ -189,15 +189,15 @@ printf '' > 01_orf/orf.faa
 encabezado_orf=
 secuencia_orf=
 while read line; do
-  if [[ ${line:0:1} == '>' ]]; then
-    if [[ -n $encabezado_orf ]]; then traducir_orf; fi
+  if [ "${line:0:1}" = '>' ]; then
+    if [ -n "$encabezado_orf" ]; then traducir_orf; fi
     encabezado_orf=${line:1}
     secuencia_orf=
   else
     secuencia_orf=$secuencia_orf$line
   fi
 done < 01_orf/orf.fna
-if [[ -n $encabezado_orf ]]; then traducir_orf; fi
+if [ -n "$encabezado_orf" ]; then traducir_orf; fi
 
 printf '%s\n' "$archivo_fna" > origen.txt
   cd "$carpeta_salida"
