@@ -14,7 +14,7 @@ wget -nv -O "$tmp/ORF-s-tractor.zip" "$url"
 wget -nv -O "$tmp/ORF-s-tractor/A-Nota-el-hambre.sh" https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor/A-Nota-el-hambre.sh
 printf '%s  %s\n' 'f34a00042c51092ed5da9f88f494a7a2c7079ffec90d2fb85ff8cf3d6e8c3f18' "$tmp/ORF-s-tractor/A-Nota-el-hambre.sh" | sha256sum -c -
 wget -nv -O "$tmp/ORF-s-tractor/README_A-Nota-el-hambre.md" https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor/README_A-Nota-el-hambre.md
-printf '%s  %s\n' 'b0a662a50859f4afd410f0b06b4a351f96ad86f0055351b0a698ef2ce4e2ba97' "$tmp/ORF-s-tractor/README_A-Nota-el-hambre.md" | sha256sum -c -
+printf '%s  %s\n' '131d7ea242ad42cd4ad28c1994152dcd9d73e7349a892ecdd4a5931b713767df' "$tmp/ORF-s-tractor/README_A-Nota-el-hambre.md" | sha256sum -c -
 mkdir -p -- "$dest"/{scripts/catalogo,guias,corridas}
 for script in ORF-s-tractor.sh A-Nota-el-hambre.sh; do
   install -m 755 -- "$tmp/ORF-s-tractor/$script" "$dest/scripts/$script"
