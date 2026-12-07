@@ -90,11 +90,9 @@ for i in "${!nombres_muestra[@]}"; do
   # Los IDs del catálogo son palabras sin espacios. Se mantiene su orden.
   for gen in $(cat "$carpeta_temporal/genes.txt"); do
     datos=$(awk -F '\t' -v gen="$gen" '
-      $2 == gen {
-        print $3 "\t" $8
-        exit
-      }
-    ' "$archivo_ordenado") || exit 1
+      BEGIN { OFS = "\t" }
+      $2 == gen { print $3, $8 }
+    ' "$archivo_ordenado" | head -n 1)
     if [ -z "$datos" ]; then
       datos=$'sin_hit\tsin_hit'
     fi
