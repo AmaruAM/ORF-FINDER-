@@ -12,9 +12,9 @@ url=https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor.zip
 wget -nv -O "$tmp/ORF-s-tractor.zip" "$url"
 (cd "$tmp" && printf '%s  ORF-s-tractor.zip\n' 'b5f90b6cbeca20480008d9eb30e974916e774dabf4d3b2bdfb746d164c117fe8' | sha256sum -c - && unzip -q ORF-s-tractor.zip)
 wget -nv -O "$tmp/ORF-s-tractor/A-Nota-el-hambre.sh" https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor/A-Nota-el-hambre.sh
-printf '%s  %s\n' 'ada393bef18473e98a75694bcbf8289b0188d496f164e05fef0c7012a0dba0c2' "$tmp/ORF-s-tractor/A-Nota-el-hambre.sh" | sha256sum -c -
+printf '%s  %s\n' 'f34a00042c51092ed5da9f88f494a7a2c7079ffec90d2fb85ff8cf3d6e8c3f18' "$tmp/ORF-s-tractor/A-Nota-el-hambre.sh" | sha256sum -c -
 wget -nv -O "$tmp/ORF-s-tractor/README_A-Nota-el-hambre.md" https://raw.githubusercontent.com/AmaruAM/ORF-FINDER-/main/ORF-s-tractor/README_A-Nota-el-hambre.md
-printf '%s  %s\n' '1c687bbb36a2ec7e55f891d43dd969fca0b4143d450e3a4e75efb0b4d865c49f' "$tmp/ORF-s-tractor/README_A-Nota-el-hambre.md" | sha256sum -c -
+printf '%s  %s\n' 'b0a662a50859f4afd410f0b06b4a351f96ad86f0055351b0a698ef2ce4e2ba97' "$tmp/ORF-s-tractor/README_A-Nota-el-hambre.md" | sha256sum -c -
 mkdir -p -- "$dest"/{scripts/catalogo,guias,corridas}
 for script in ORF-s-tractor.sh A-Nota-el-hambre.sh; do
   install -m 755 -- "$tmp/ORF-s-tractor/$script" "$dest/scripts/$script"
