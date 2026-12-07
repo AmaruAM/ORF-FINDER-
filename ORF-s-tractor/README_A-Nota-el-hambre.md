@@ -38,9 +38,9 @@ La búsqueda usa estos parámetros:
 - `-evalue 1e-5`: umbral exploratorio para guardar alineamientos con evidencia estadística más sólida.
 - `-max_target_seqs 78`: permite reportar hasta las 78 proteínas del catálogo por consulta.
 - `-outfmt 6`: genera una tabla tabulada sin comentarios. Los ORF sin alineamientos no aparecen como filas; la tabla de 78 genes los podrá marcar como `sin_hit`.
-- Campos solicitados: ORF (`qseqid`), gen de referencia (`sseqid`), identidad (`pident`), coordenadas del alineamiento en la referencia (`sstart`, `send`), longitud de referencia (`slen`) y E-value.
+- Campos solicitados: ORF (`qseqid`), gen de referencia (`sseqid`), identidad (`pident`), coordenadas del alineamiento en la referencia (`sstart`, `send`), longitud de referencia (`slen`), E-value y cobertura del ORF en cada alineamiento (`qcovhsp`).
 
-Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena por gen, menor E-value y luego mayor identidad, y toma la primera coincidencia de cada gen con AWK. Los resúmenes recorren los genes en el orden del catálogo para que `paste` pueda unirlos fila por fila. La cobertura de referencia se calcula como `(|send - sstart| + 1) / slen × 100`; corresponde al tramo alineado de la proteína de referencia. `resumen_78.tsv` muestra gen, identidad y cobertura para cada muestra. `comparacion_identidad.tsv` pone identidad y cobertura de cada cepa lado a lado. Los genes sin alineamiento aparecen como `sin_hit`.
+Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena por gen, menor E-value y luego mayor identidad, y toma la primera coincidencia de cada gen con AWK. Los resúmenes recorren los genes en el orden del catálogo para que `paste` pueda unirlos fila por fila. BLASTP entrega la cobertura directamente en `qcovhsp`. Este valor indica el porcentaje de la proteína del ORF (la consulta) cubierto por el alineamiento seleccionado. `resumen_78.tsv` muestra gen, identidad y cobertura para cada muestra. `comparacion_identidad.tsv` pone identidad y cobertura de cada cepa lado a lado. Los genes sin alineamiento aparecen como `sin_hit`.
 
 ## Salida
 
@@ -57,7 +57,7 @@ A-Nota-el-hambre/
 └── comparacion_identidad.tsv
 ```
 
-Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` contiene los alineamientos de esa muestra, sin comentarios de BLAST. Cada `resumen_78.tsv` presenta los 78 genes, la identidad y la cobertura de referencia. `comparacion_identidad.tsv` incluye para cada gen las identidades y coberturas de las cepas en columnas separadas. Si un gen no tuvo alineamiento que supere el umbral, muestra `sin_hit` en sus campos. La comparación expresa similitud de cada cepa con la proteína de referencia, no una identidad directa entre los alelos de ambas cepas. Se requieren al menos dos muestras para crear esta tabla. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
+Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` contiene los alineamientos de esa muestra, sin comentarios de BLAST. Cada `resumen_78.tsv` presenta los 78 genes, la identidad y la cobertura del ORF (`cobertura_orf_pct`). `comparacion_identidad.tsv` incluye para cada gen la identidad y la cobertura del ORF de cada cepa en columnas separadas. Si un gen no tuvo alineamiento que supere el umbral, muestra `sin_hit` en sus campos. La comparación expresa similitud de cada cepa con la proteína de referencia, no una identidad directa entre los alelos de ambas cepas. Se requieren al menos dos muestras para crear esta tabla. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
 
 Para inspeccionar unas líneas en la terminal:
 

@@ -77,7 +77,7 @@ for i in "${!nombres_muestra[@]}"; do
     -db "$carpeta_temporal/marcadores" \
     -evalue 1e-5 \
     -max_target_seqs 78 \
-    -outfmt '6 qseqid sseqid pident sstart send slen evalue' \
+    -outfmt '6 qseqid sseqid pident sstart send slen evalue qcovhsp' \
     -out "$archivo_blast"; then
     rm -r "$carpeta_temporal"
     exit 1
@@ -86,13 +86,12 @@ for i in "${!nombres_muestra[@]}"; do
   # Ordena filas completas por gen, menor E-value y mayor identidad.
   sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast" > "$archivo_ordenado" || exit 1
 
-  printf 'gen\tidentidad_pct\tcobertura_referencia_pct\n' > "$archivo_resumen"
+  printf 'gen\tidentidad_pct\tcobertura_orf_pct\n' > "$archivo_resumen"
   # Los IDs del catálogo son palabras sin espacios. Se mantiene su orden.
   for gen in $(cat "$carpeta_temporal/genes.txt"); do
     datos=$(awk -F '\t' -v gen="$gen" '
-      $2 == gen && $6 > 0 {
-        cobertura = 100 * ($5 - $4 + 1) / $6
-        printf "%s\t%.2f\n", $3, cobertura
+      $2 == gen {
+        print $3 "\t" $8
         exit
       }
     ' "$archivo_ordenado") || exit 1
@@ -105,7 +104,7 @@ for i in "${!nombres_muestra[@]}"; do
   # Extrae las dos columnas de la muestra para unirlas después con paste.
   nombre_cepa=$(echo "$muestra" | sed 's/^resultados_//')
   archivo_columnas="$carpeta_temporal/cepa_$i.tsv"
-  printf '%s_identidad_pct\t%s_cobertura_referencia_pct\n' "$nombre_cepa" "$nombre_cepa" > "$archivo_columnas"
+  printf '%s_identidad_pct\t%s_cobertura_orf_pct\n' "$nombre_cepa" "$nombre_cepa" > "$archivo_columnas"
   cut -f2,3 "$archivo_resumen" | sed '1d' >> "$archivo_columnas"
   columnas_cepas+=("$archivo_columnas")
 done
