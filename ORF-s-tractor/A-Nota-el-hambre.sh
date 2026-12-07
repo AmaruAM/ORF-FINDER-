@@ -59,7 +59,7 @@ trap 'rm -rf "$carpeta_temporal"' EXIT
 awk -F '\t' 'NR>1 {print ">" $1; print $4}' "$catalogo" > "$carpeta_temporal/referencias.faa"
 makeblastdb -in "$carpeta_temporal/referencias.faa" -dbtype prot -out "$carpeta_temporal/marcadores"
 
-declare -A mejor_identidad
+declare -A mejor_identidad mejor_cobertura
 
 # ==============================
 # FASE 3. BÚSQUEDA Y RESUMEN POR MUESTRA
@@ -84,24 +84,31 @@ for i in "${!nombres_muestra[@]}"; do
     -out "$archivo_blast"
 
   # Ordena por gen, menor E-value y mayor identidad.
-  # Conserva la identidad del primer alineamiento para cada gen.
-  while IFS=$'\t' read -r orf gen identidad inicio fin largo_ref evalue; do
+  # Conserva identidad y cobertura del primer alineamiento para cada gen.
+  while IFS=$'\t' read -r orf gen identidad inicio_ref fin_ref largo_ref evalue; do
     clave="$muestra|$gen"
-    if [ -z "${mejor_identidad[$clave]+x}" ]; then
+    if [ -z "${mejor_identidad[$clave]+x}" ] && [ "$largo_ref" -gt 0 ]; then
+      if [ "$fin_ref" -ge "$inicio_ref" ]; then
+        aa_alineados=$((fin_ref - inicio_ref + 1))
+      else
+        aa_alineados=$((inicio_ref - fin_ref + 1))
+      fi
+      cobertura_num=$(((aa_alineados * 10000 + largo_ref / 2) / largo_ref))
+      cobertura=$(printf '%d.%02d' "$((cobertura_num / 100))" "$((cobertura_num % 100))")
       mejor_identidad[$clave]=$identidad
+      mejor_cobertura[$clave]=$cobertura
     fi
   done < <(sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast")
-
-  printf 'gen\tidentidad_pct\n' > "$archivo_resumen"
+  printf 'gen\tidentidad_pct\tcobertura_referencia_pct\n' > "$archivo_resumen"
   while IFS=$'\t' read -r gen resto; do
     if [ "$gen" = "gen" ]; then
       continue
     fi
     clave="$muestra|$gen"
     if [ -n "${mejor_identidad[$clave]+x}" ]; then
-      printf '%s\t%s\n' "$gen" "${mejor_identidad[$clave]}" >> "$archivo_resumen"
+      printf '%s\t%s\t%s\n' "$gen" "${mejor_identidad[$clave]}" "${mejor_cobertura[$clave]}" >> "$archivo_resumen"
     else
-      printf '%s\tsin_hit\n' "$gen" >> "$archivo_resumen"
+      printf '%s\tsin_hit\tsin_hit\n' "$gen" >> "$archivo_resumen"
     fi
   done < "$catalogo"
 done
@@ -123,7 +130,7 @@ archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
   printf 'gen'
   for muestra in "${nombres_muestra[@]}"; do
     nombre_cepa=${muestra#resultados_}
-    printf '\t%s_identidad_pct' "$nombre_cepa"
+    printf '\t%s_identidad_pct\t%s_cobertura_referencia_pct' "$nombre_cepa" "$nombre_cepa"
   done
   printf '\n'
 
@@ -135,9 +142,9 @@ archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
     for muestra in "${nombres_muestra[@]}"; do
       clave="$muestra|$gen"
       if [ -n "${mejor_identidad[$clave]+x}" ]; then
-        printf '\t%s' "${mejor_identidad[$clave]}"
+        printf '\t%s\t%s' "${mejor_identidad[$clave]}" "${mejor_cobertura[$clave]}"
       else
-        printf '\tsin_hit'
+        printf '\tsin_hit\tsin_hit'
       fi
     done
     printf '\n'
