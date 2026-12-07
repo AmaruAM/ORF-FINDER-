@@ -31,7 +31,7 @@ El script detecta las muestras a partir de `origen.txt` y usa sus proteínas ya 
 
 ## Configuración de esta prueba
 
-El script prepara temporalmente un FASTA de las referencias desde las columnas `gen` y `secuencia_aa` del catálogo. Luego ejecuta `makeblastdb` con `-dbtype prot` y compara cada `orf.faa` contra esa base local mediante `blastp`. Los archivos auxiliares se eliminan al terminar; la carpeta de resultados conserva únicamente una tabla por muestra.
+El script prepara temporalmente un FASTA de las referencias desde las columnas `gen` y `secuencia_aa` del catálogo. Luego ejecuta `makeblastdb` con `-dbtype prot` y compara cada `orf.faa` contra esa base local mediante `blastp`. Los archivos auxiliares se eliminan al terminar. Por muestra se guardan el alineamiento crudo y un resumen; además, se crea una tabla comparativa entre las muestras.
 
 La búsqueda usa estos parámetros:
 
@@ -40,7 +40,7 @@ La búsqueda usa estos parámetros:
 - `-outfmt 6`: genera una tabla tabulada sin comentarios. Los ORF sin alineamientos no aparecen como filas; la tabla de 78 genes los podrá marcar como `sin_hit`.
 - Campos solicitados: ORF (`qseqid`), gen de referencia (`sseqid`), identidad (`pident`), coordenadas del alineamiento en la referencia (`sstart`, `send`), longitud de referencia (`slen`) y E-value.
 
-Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena los alineamientos por gen, menor E-value y luego mayor identidad; conserva una identidad por gen. `resumen_78.tsv` y `comparacion_identidad.tsv` muestran solo el gen y la identidad porcentual, con `sin_hit` cuando no se obtuvo alineamiento.
+Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena por gen, menor E-value y luego mayor identidad, y conserva identidad y cobertura del alineamiento seleccionado. La cobertura de referencia se calcula como `(|send - sstart| + 1) / slen × 100`; corresponde al tramo alineado de la proteína de referencia. `resumen_78.tsv` muestra gen, identidad y cobertura para cada muestra. `comparacion_identidad.tsv` pone identidad y cobertura de cada cepa lado a lado. Los genes sin alineamiento aparecen como `sin_hit`.
 
 ## Salida
 
@@ -57,7 +57,7 @@ A-Nota-el-hambre/
 └── comparacion_identidad.tsv
 ```
 
-Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` contiene los alineamientos de esa muestra, sin comentarios de BLAST. Cada `resumen_78.tsv` presenta los 78 genes del catálogo y su identidad porcentual frente a la referencia; cuando no hay alineamiento que supere el umbral, muestra `sin_hit`. `comparacion_identidad.tsv` pone en columnas la identidad frente a la referencia para cada gen y cada cepa; si un gen no tuvo alineamiento, muestra `sin_hit`. La comparación expresa similitud de cada cepa con la proteína de referencia, no una identidad directa entre los alelos de ambas cepas. Se requieren al menos dos muestras para crear esta tabla. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
+Los nombres de las carpetas de muestra corresponden a las subcarpetas que creó ORF-s-tractor. Cada `blastp.tsv` contiene los alineamientos de esa muestra, sin comentarios de BLAST. Cada `resumen_78.tsv` presenta los 78 genes, la identidad y la cobertura de referencia. `comparacion_identidad.tsv` incluye para cada gen las identidades y coberturas de las cepas en columnas separadas. Si un gen no tuvo alineamiento que supere el umbral, muestra `sin_hit` en sus campos. La comparación expresa similitud de cada cepa con la proteína de referencia, no una identidad directa entre los alelos de ambas cepas. Se requieren al menos dos muestras para crear esta tabla. Si la carpeta `A-Nota-el-hambre` ya existe en la corrida, el script se detiene para evitar sobrescribir resultados.
 
 Para inspeccionar unas líneas en la terminal:
 
