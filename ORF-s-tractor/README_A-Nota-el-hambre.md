@@ -40,7 +40,7 @@ La búsqueda usa estos parámetros:
 - `-outfmt 6`: genera una tabla tabulada sin comentarios. Los ORF sin alineamientos no aparecen como filas; la tabla de 78 genes los podrá marcar como `sin_hit`.
 - Campos solicitados: ORF (`qseqid`), gen de referencia (`sseqid`), identidad (`pident`), coordenadas del alineamiento en la referencia (`sstart`, `send`), longitud de referencia (`slen`) y E-value.
 
-Los campos y formatos de salida están documentados por NCBI [1]. Las coordenadas y la longitud de la referencia permiten calcular qué fracción de la proteína de referencia cubre el alineamiento. La salida conserva los alineamientos candidatos. El script los ordena por menor E-value y, en caso de empate, mayor identidad; para cada gen de referencia conserva un único mejor alineamiento. Calcula la cobertura de referencia como el tramo alineado en la proteína de referencia dividido entre la longitud total de esa referencia.
+Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena los alineamientos por gen, menor E-value y luego mayor identidad; conserva una identidad por gen. `resumen_78.tsv` y `comparacion_identidad.tsv` muestran solo el gen y la identidad porcentual, con `sin_hit` cuando no se obtuvo alineamiento.
 
 ## Salida
 
