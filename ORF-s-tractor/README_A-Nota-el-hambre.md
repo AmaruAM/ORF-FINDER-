@@ -31,7 +31,7 @@ El script detecta las muestras a partir de `origen.txt` y usa sus proteínas ya 
 
 ## Configuración de esta prueba
 
-El script prepara temporalmente un FASTA de las referencias desde las columnas `gen` y `secuencia_aa` del catálogo. Luego ejecuta `makeblastdb` con `-dbtype prot` y compara cada `orf.faa` contra esa base local mediante `blastp`. Los archivos auxiliares se eliminan al terminar. Por muestra se guardan el alineamiento crudo y un resumen; además, se crea una tabla comparativa entre las muestras.
+El script prepara temporalmente un FASTA de las referencias desde las columnas `gen` y `secuencia_aa` del catálogo. Luego ejecuta `makeblastdb` con `-dbtype prot` y compara cada `orf.faa` contra esa base local mediante `blastp`. Los archivos auxiliares se guardan en `A-Nota-el-hambre/temporales` y se eliminan con `rm -r` al terminar la corrida. Por muestra se guardan el alineamiento crudo y un resumen; además, se crea una tabla comparativa entre las muestras.
 
 La búsqueda usa estos parámetros:
 
@@ -40,7 +40,7 @@ La búsqueda usa estos parámetros:
 - `-outfmt 6`: genera una tabla tabulada sin comentarios. Los ORF sin alineamientos no aparecen como filas; la tabla de 78 genes los podrá marcar como `sin_hit`.
 - Campos solicitados: ORF (`qseqid`), gen de referencia (`sseqid`), identidad (`pident`), coordenadas del alineamiento en la referencia (`sstart`, `send`), longitud de referencia (`slen`) y E-value.
 
-Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena por gen, menor E-value y luego mayor identidad, y conserva identidad y cobertura del alineamiento seleccionado. La cobertura de referencia se calcula como `(|send - sstart| + 1) / slen × 100`; corresponde al tramo alineado de la proteína de referencia. `resumen_78.tsv` muestra gen, identidad y cobertura para cada muestra. `comparacion_identidad.tsv` pone identidad y cobertura de cada cepa lado a lado. Los genes sin alineamiento aparecen como `sin_hit`.
+Los campos y formatos de salida están documentados por NCBI [1]. La tabla cruda conserva las coordenadas y el E-value de cada alineamiento. Para el resumen, el script ordena por gen, menor E-value y luego mayor identidad, y toma la primera coincidencia de cada gen con AWK. Los resúmenes recorren los genes en el orden del catálogo para que `paste` pueda unirlos fila por fila. La cobertura de referencia se calcula como `(|send - sstart| + 1) / slen × 100`; corresponde al tramo alineado de la proteína de referencia. `resumen_78.tsv` muestra gen, identidad y cobertura para cada muestra. `comparacion_identidad.tsv` pone identidad y cobertura de cada cepa lado a lado. Los genes sin alineamiento aparecen como `sin_hit`.
 
 ## Salida
 

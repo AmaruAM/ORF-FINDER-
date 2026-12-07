@@ -7,8 +7,8 @@
 # ==============================
 
 printf 'Fase 1: entrada y muestras\n'
-read -e -p 'Ruta absoluta de la carpeta de corrida de ORF-s-tractor: ' ruta_corrida
-read -e -p 'Ruta absoluta de marcadores.tsv: ' catalogo
+read -p 'Ruta absoluta de la carpeta de corrida de ORF-s-tractor: ' ruta_corrida
+read -p 'Ruta absoluta de marcadores.tsv: ' catalogo
 
 if [ -z "$ruta_corrida" ] || [ "${ruta_corrida:0:1}" != "/" ] || [ ! -d "$ruta_corrida" ]; then
   echo 'La ruta de corrida debe ser una carpeta absoluta existente.'
@@ -40,116 +40,95 @@ printf 'Muestras encontradas: %s\n' "${#nombres_muestra[@]}"
 # ==============================
 
 printf 'Fase 2: preparación de referencias\n'
-if ! command -v makeblastdb >/dev/null || ! command -v blastp >/dev/null; then
-  echo 'No se encontraron makeblastdb y blastp.'
-  echo 'Instala BLAST+: sudo apt-get update && sudo apt-get install -y ncbi-blast+'
-  exit 1
-fi
-
 carpeta_salida="$ruta_corrida/A-Nota-el-hambre"
-if [ -e "$carpeta_salida" ]; then
-  echo "Ya existe la carpeta: $carpeta_salida"
-  echo 'Elige otra corrida para no sobrescribir los resultados.'
+if ! mkdir "$carpeta_salida"; then
+  echo "No se pudo crear $carpeta_salida. Revisa si ya existe."
   exit 1
 fi
-mkdir "$carpeta_salida"
 
-carpeta_temporal=$(mktemp -d)
-trap 'rm -rf "$carpeta_temporal"' EXIT
-awk -F '\t' 'NR>1 {print ">" $1; print $4}' "$catalogo" > "$carpeta_temporal/referencias.faa"
-makeblastdb -in "$carpeta_temporal/referencias.faa" -dbtype prot -out "$carpeta_temporal/marcadores"
+carpeta_temporal="$carpeta_salida/temporales"
+mkdir "$carpeta_temporal" || exit 1
+awk -F '\t' 'NR > 1 && $1 != "" {print ">" $1; print $4}' "$catalogo" > "$carpeta_temporal/referencias.faa"
+awk -F '\t' 'NR > 1 && $1 != "" {print $1}' "$catalogo" > "$carpeta_temporal/genes.txt"
 
-declare -A mejor_identidad mejor_cobertura
+if ! makeblastdb -in "$carpeta_temporal/referencias.faa" -dbtype prot -out "$carpeta_temporal/marcadores"; then
+  rm -r "$carpeta_temporal"
+  exit 1
+fi
 
 # ==============================
 # FASE 3. BÚSQUEDA Y RESUMEN POR MUESTRA
-# Ejecuta BLASTP y guarda la identidad del mejor alineamiento por gen.
+# Ordena los hits y guarda identidad y cobertura del primero de cada gen.
 # ==============================
 
 printf 'Fase 3: búsqueda y resumen por muestra\n'
+columnas_cepas=()
 for i in "${!nombres_muestra[@]}"; do
   muestra=${nombres_muestra[i]}
   carpeta_muestra="$carpeta_salida/$muestra"
   archivo_blast="$carpeta_muestra/blastp.tsv"
   archivo_resumen="$carpeta_muestra/resumen_78.tsv"
-  mkdir "$carpeta_muestra"
+  archivo_ordenado="$carpeta_temporal/blast_ordenado.tsv"
+  mkdir "$carpeta_muestra" || exit 1
   printf 'Comparando muestra: %s\n' "$muestra"
 
-  blastp \
+  if ! blastp \
     -query "${rutas_orf[i]}/orf.faa" \
     -db "$carpeta_temporal/marcadores" \
     -evalue 1e-5 \
     -max_target_seqs 78 \
     -outfmt '6 qseqid sseqid pident sstart send slen evalue' \
-    -out "$archivo_blast"
+    -out "$archivo_blast"; then
+    rm -r "$carpeta_temporal"
+    exit 1
+  fi
 
-  # Ordena por gen, menor E-value y mayor identidad.
-  # Conserva identidad y cobertura del primer alineamiento para cada gen.
-  while IFS=$'\t' read -r orf gen identidad inicio_ref fin_ref largo_ref evalue; do
-    clave="$muestra|$gen"
-    if [ -z "${mejor_identidad[$clave]+x}" ] && [ "$largo_ref" -gt 0 ]; then
-      if [ "$fin_ref" -ge "$inicio_ref" ]; then
-        aa_alineados=$((fin_ref - inicio_ref + 1))
-      else
-        aa_alineados=$((inicio_ref - fin_ref + 1))
-      fi
-      cobertura_num=$(((aa_alineados * 10000 + largo_ref / 2) / largo_ref))
-      cobertura=$(printf '%d.%02d' "$((cobertura_num / 100))" "$((cobertura_num % 100))")
-      mejor_identidad[$clave]=$identidad
-      mejor_cobertura[$clave]=$cobertura
-    fi
-  done < <(sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast")
+  # Ordena filas completas por gen, menor E-value y mayor identidad.
+  sort -t $'\t' -k2,2 -k7,7g -k3,3nr "$archivo_blast" > "$archivo_ordenado" || exit 1
+
   printf 'gen\tidentidad_pct\tcobertura_referencia_pct\n' > "$archivo_resumen"
-  while IFS=$'\t' read -r gen resto; do
-    if [ "$gen" = "gen" ]; then
-      continue
+  # Los IDs del catálogo son palabras sin espacios. Se mantiene su orden.
+  for gen in $(cat "$carpeta_temporal/genes.txt"); do
+    datos=$(awk -F '\t' -v gen="$gen" '
+      $2 == gen && $6 > 0 {
+        cobertura = 100 * ($5 - $4 + 1) / $6
+        printf "%s\t%.2f\n", $3, cobertura
+        exit
+      }
+    ' "$archivo_ordenado") || exit 1
+    if [ -z "$datos" ]; then
+      datos=$'sin_hit\tsin_hit'
     fi
-    clave="$muestra|$gen"
-    if [ -n "${mejor_identidad[$clave]+x}" ]; then
-      printf '%s\t%s\t%s\n' "$gen" "${mejor_identidad[$clave]}" "${mejor_cobertura[$clave]}" >> "$archivo_resumen"
-    else
-      printf '%s\tsin_hit\tsin_hit\n' "$gen" >> "$archivo_resumen"
-    fi
-  done < "$catalogo"
+    printf '%s\t%s\n' "$gen" "$datos" >> "$archivo_resumen"
+  done
+
+  # Extrae las dos columnas de la muestra para unirlas después con paste.
+  nombre_cepa=$(echo "$muestra" | sed 's/^resultados_//')
+  archivo_columnas="$carpeta_temporal/cepa_$i.tsv"
+  printf '%s_identidad_pct\t%s_cobertura_referencia_pct\n' "$nombre_cepa" "$nombre_cepa" > "$archivo_columnas"
+  cut -f2,3 "$archivo_resumen" | sed '1d' >> "$archivo_columnas"
+  columnas_cepas+=("$archivo_columnas")
 done
 
 # ==============================
 # FASE 4. COMPARACIÓN ENTRE MUESTRAS
-# Pone lado a lado la identidad de cada gen en las cepas ingresadas.
+# Une las tablas fila por fila: los resúmenes siguen el orden del catálogo.
 # ==============================
 
 printf 'Fase 4: comparación entre muestras\n'
 if [ "${#nombres_muestra[@]}" -lt 2 ]; then
+  rm -r "$carpeta_temporal"
   echo 'Error de comparación: se necesitan al menos dos muestras.'
   echo "Los resúmenes disponibles se conservaron en: $carpeta_salida"
   exit 1
 fi
 
-archivo_comparacion="$carpeta_salida/comparacion_identidad.tsv"
-{
-  printf 'gen'
-  for muestra in "${nombres_muestra[@]}"; do
-    nombre_cepa=${muestra#resultados_}
-    printf '\t%s_identidad_pct\t%s_cobertura_referencia_pct' "$nombre_cepa" "$nombre_cepa"
-  done
-  printf '\n'
-
-  while IFS=$'\t' read -r gen resto; do
-    if [ "$gen" = "gen" ]; then
-      continue
-    fi
-    printf '%s' "$gen"
-    for muestra in "${nombres_muestra[@]}"; do
-      clave="$muestra|$gen"
-      if [ -n "${mejor_identidad[$clave]+x}" ]; then
-        printf '\t%s\t%s' "${mejor_identidad[$clave]}" "${mejor_cobertura[$clave]}"
-      else
-        printf '\tsin_hit\tsin_hit'
-      fi
-    done
-    printf '\n'
-  done < "$catalogo"
-} > "$archivo_comparacion"
+cut -f1 "$archivo_resumen" > "$carpeta_temporal/columna_gen.tsv"
+if ! paste "$carpeta_temporal/columna_gen.tsv" "${columnas_cepas[@]}" > "$carpeta_salida/comparacion_identidad.tsv"; then
+  rm -r "$carpeta_temporal"
+  exit 1
+fi
+rm -r "$carpeta_temporal" || exit 1
 
 # ==============================
 # FASE 5. UBICACIÓN DE RESULTADOS
