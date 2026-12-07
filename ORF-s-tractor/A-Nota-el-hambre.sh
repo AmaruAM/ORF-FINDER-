@@ -7,8 +7,8 @@
 # ==============================
 
 printf 'Fase 1: entrada y muestras\n'
-read -p 'Ruta absoluta de la carpeta de corrida de ORF-s-tractor: ' ruta_corrida
-read -p 'Ruta absoluta de marcadores.tsv: ' catalogo
+read -e -p 'Ruta absoluta de la carpeta de corrida de ORF-s-tractor: ' ruta_corrida
+read -e -p 'Ruta absoluta de marcadores.tsv: ' catalogo
 
 if [ -z "$ruta_corrida" ] || [ "${ruta_corrida:0:1}" != "/" ] || [ ! -d "$ruta_corrida" ]; then
   echo 'La ruta de corrida debe ser una carpeta absoluta existente.'
