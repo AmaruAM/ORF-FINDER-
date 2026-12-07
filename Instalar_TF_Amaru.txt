@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+paquete=$(cd "$(dirname -- "$0")" && pwd)
+fuente="$paquete/ORF-s-tractor"
+proyecto="$HOME/ORF-s-tractor"
+genomas="$HOME/genomas_prueba"
+
+descargas=$(mktemp -d)
+trap 'rm -rf -- "$descargas"' EXIT
+guias="$fuente"
+
+if [ -n "${ORF_INSTALL_REF:-}" ] || [ ! -f "$fuente/A-Nota-el-hambre.sh" ]; then
+  ref=${ORF_INSTALL_REF:-main}
+  git init -q "$descargas/repositorio"
+  git -C "$descargas/repositorio" fetch -q --depth 1 https://github.com/AmaruAM/ORF-FINDER-.git "$ref"
+  git -C "$descargas/repositorio" checkout -q --detach FETCH_HEAD
+  fuente="$descargas/repositorio/ORF-s-tractor"
+  guias="$descargas/repositorio/entrega"
+fi
+
+if ! command -v blastp >/dev/null || ! command -v makeblastdb >/dev/null; then
+  sudo apt-get update
+  sudo apt-get install -y ncbi-blast+
+fi
+
+mkdir -p "$proyecto/scripts/catalogo" "$proyecto/guias" "$proyecto/corridas" "$genomas"
+install -m 755 "$fuente/ORF-s-tractor.sh" "$fuente/A-Nota-el-hambre.sh" "$proyecto/scripts/"
+install -m 644 "$fuente/catalogo/marcadores.tsv" "$fuente/catalogo/referencias.tsv" "$proyecto/scripts/catalogo/"
+install -m 644 "$guias/"*.md "$proyecto/guias/"
+
+descargar_genoma() {
+  local nombre=$1
+  local acceso=$2
+  local destino="$genomas/$nombre.fna"
+  local temporal="$descargas/$nombre.fna"
+
+  if [ -s "$destino" ] && grep -q "^>${acceso//./[.]} " "$destino"; then
+    printf 'Ya disponible: %s\n' "$destino"
+    return
+  fi
+
+  wget -nv -O "$temporal" "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=$acceso&rettype=fasta&retmode=text"
+  if ! grep -q "^>${acceso//./[.]} " "$temporal" || [ "$(grep -c '^>' "$temporal")" -ne 1 ] ||
+     ! grep -qE '^[ACGTacgt]+$' "$temporal" || grep -qvE '^>|^[ACGTacgt]+$|^$' "$temporal"; then
+    printf 'NCBI no devolvió el FASTA esperado para %s.\n' "$acceso" >&2
+    exit 1
+  fi
+  install -m 644 "$temporal" "$destino"
+}
+
+descargar_genoma MG1655 NC_000913.3
+descargar_genoma W3110 NC_007779.1
+
+blastp -version
+printf '\nScripts: %s\nGenomas: %s\n' "$proyecto/scripts" "$genomas"
